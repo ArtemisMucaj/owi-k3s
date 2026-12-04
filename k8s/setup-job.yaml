@@ -1,0 +1,29 @@
+# Runs after each `owi up` (which re-creates it): sets up Open WebUI and registers
+# llama.cpp and the per-user terminals.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: setup
+  namespace: open-webui
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: setup
+          image: openwebui:local
+          imagePullPolicy: Never
+          command: ["python3", "/opt/bootstrap.py"]
+          env:
+            - name: OWI_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: OWI_ADMIN_EMAIL}
+            - name: OWI_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: OWI_ADMIN_PASSWORD}
+            - name: MACHINES_API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: MACHINES_API_KEY}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}

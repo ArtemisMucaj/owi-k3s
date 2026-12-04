@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# owi: Open WebUI on k3s, with a local LLM on the GPU and per-user terminals.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+K3S_VERSION="${K3S_VERSION:-v1.37.3+k3s1}"
+PLUGIN_REF="${PLUGIN_REF:-main}"
+IMAGE=openwebui:local
+NS=open-webui
+ENV_FILE=k8s/.env
+
+usage() {
+  cat <<EOF
+Usage: $0 <command>
+
+  install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
+  build              build the Open WebUI image and import it into k3s
+  up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE)
+  tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
+  status             show what's running
+  logs <name>        follow logs: open-webui, llama-cpp, terminals or setup
+EOF
+}
+
+die() { echo "$*" >&2; exit 1; }
+
+install() {
+  [[ $(id -u) -eq 0 ]] || die "Run with sudo: sudo $0 install"
+  # The toolkit must be there before k3s starts, so k3s registers the "nvidia" runtime.
+  if command -v nvidia-smi >/dev/null && ! command -v nvidia-ctk >/dev/null; then
+    echo "Installing the NVIDIA Container Toolkit..."
+    curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
+      | gpg --batch --yes --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+    curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+      | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#' \
+      > /etc/apt/sources.list.d/nvidia-container-toolkit.list
+    apt-get update -q
+    apt-get install -y -q nvidia-container-toolkit
+  fi
+
+  # Before k3s starts, so Traefik never takes port 443.
+  command install -D -m 0600 k3s/traefik-config.yaml /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
+  # The kubeconfig is readable by the group of the user who ran sudo, so kubectl works without sudo.
+  curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - \
+    --write-kubeconfig-mode 640 --write-kubeconfig-group "$(id -gn "${SUDO_USER:-root}")"
+
+  local node
+  node=$(hostname | tr '[:upper:]' '[:lower:]')
+  k3s kubectl wait --for=create "node/$node" --timeout=180s
+  k3s kubectl wait --for=condition=Ready "node/$node" --timeout=180s
+  echo "k3s $K3S_VERSION is running. Next: $0 build"
+}
+
+build() {
+  # Pin the function's exact commit: the image records it, and a new commit means a rebuild.
+  local commit
+  commit=$(git ls-remote https://github.com/ArtemisMucaj/openwebui-claude-sdk.git "$PLUGIN_REF" | awk 'NR==1{print $1}')
+  commit=${commit:-$PLUGIN_REF}
+  echo "Function: $PLUGIN_REF ($commit)"
+  docker build -t "$IMAGE" --build-arg PLUGIN_COMMIT="$commit" image/
+
+  # The import copies ~7 GB and the restart means downtime: skip both if k3s already has this build.
+  local id
+  id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+  if [[ $id == "$(cat .image-id 2>/dev/null)" ]] && kubectl get nodes -o jsonpath='{..images[*].names}' | grep -q "$IMAGE"; then
+    echo "Image unchanged, already in k3s."
+    return
+  fi
+  echo "Importing into k3s..."
+  docker save "$IMAGE" | sudo k3s ctr images import -
+  echo "$id" >.image-id
+  if kubectl -n "$NS" get deployment open-webui >/dev/null 2>&1; then
+    kubectl -n "$NS" rollout restart deployment/open-webui
+  fi
+}
+
+has_env() { grep -qE "^$1=.+" "$ENV_FILE"; }
+
+# set_env KEY VALUE: any characters allowed in VALUE; the file stays private.
+set_env() {
+  local tmp
+  tmp=$(mktemp "$ENV_FILE.XXXXXX")
+  grep -v "^$1=" "$ENV_FILE" >"$tmp" || true
+  printf '%s=%s\n' "$1" "$2" >>"$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$ENV_FILE"
+}
+
+# ask KEY PROMPT: prompts only if KEY has no value yet. Input is hidden except for the email.
+ask() {
+  has_env "$1" && return
+  [[ -t 0 ]] || die "Set $1 in $ENV_FILE first."
+  local value again
+  if [[ $1 == *EMAIL ]]; then read -rp "$2: " value; else read -rsp "$2: " value && echo; fi
+  if [[ $1 == *PASSWORD ]]; then
+    read -rsp "Again: " again && echo
+    [[ $value == "$again" ]] || die "The two entries don't match."
+  fi
+  [[ -n $value ]] || die "$1 is required."
+  set_env "$1" "$value"
+}
+
+fill_env() {
+  [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
+  local key
+  for key in WEBUI_SECRET_KEY MACHINES_API_KEY; do
+    has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
+  done
+  ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
+  ask OWI_ADMIN_EMAIL "Open WebUI admin email"
+  ask OWI_ADMIN_PASSWORD "Open WebUI admin password"
+}
+
+up() {
+  fill_env
+  # llama.cpp runs in k3s, on the GPU and 172.17.0.1:1234 a host llama-server would also want.
+  if systemctl --user is-active --quiet llama-server.service 2>/dev/null; then
+    die "Stop the old llama.cpp service first (k3s takes over its GPU and port):
+  systemctl --user disable --now llama-server.service"
+  fi
+  # Jobs can't be changed in place: re-create the setup job so it runs again.
+  kubectl -n "$NS" delete job setup --ignore-not-found
+  kubectl apply -k k8s
+  kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
+  kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
+  kubectl -n "$NS" logs job/setup --tail=20
+  echo
+  echo "Open WebUI: http://$(hostname -I | awk '{print $1}')"
+}
+
+tailscale_serve() {
+  tailscale serve --bg --https=8443 http://127.0.0.1:80
+  tailscale serve status
+}
+
+status() {
+  kubectl -n "$NS" get pods,svc,ingress
+  echo
+  kubectl -n open-webui-terminals get pods,pvc 2>/dev/null
+}
+
+logs() {
+  case "${1:-}" in
+    setup) kubectl -n "$NS" logs -f job/setup ;;
+    open-webui | llama-cpp | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    *) die "Usage: $0 logs open-webui|llama-cpp|terminals|setup" ;;
+  esac
+}
+
+case "${1:-}" in
+  install) install ;;
+  build) build ;;
+  up) up ;;
+  tailscale) tailscale_serve ;;
+  status) status ;;
+  logs) logs "${2:-}" ;;
+  *) usage; exit 1 ;;
+esac
