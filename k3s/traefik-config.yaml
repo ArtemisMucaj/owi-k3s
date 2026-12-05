@@ -1,4 +1,6 @@
-# k3s's Traefik listens on port 80 only. Port 443 stays free for Tailscale.
+# k3s's Traefik: web (port 80) for Open WebUI, no websecure (443 stays free for Tailscale), and a
+# `rakazo` entry point on host port 5173 for `tailscale serve` :443 (k8s/rakazo/traefik-policy.yaml).
+# No hostIP: the chart would also use it as Traefik's own listen address.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -10,3 +12,17 @@ spec:
       websecure:
         expose:
           default: false
+      rakazo:
+        port: 5173
+        hostPort: 5173
+        expose:
+          default: false
+        forwardedHeaders:
+          trustedIPs:
+            - 10.42.0.1/32
+    # A host port can't be held by two pods: replace the pod instead of starting a second one first.
+    updateStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxUnavailable: 1
+        maxSurge: 0

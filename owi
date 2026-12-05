@@ -15,10 +15,11 @@ Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
   build              build the Open WebUI image and import it into k3s
-  up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE)
+  up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
+                     also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
   status             show what's running
-  logs <name>        follow logs: open-webui, llama-cpp, terminals or setup
+  logs <name>        follow logs: open-webui, llama-cpp, terminals, setup, rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -124,8 +125,32 @@ up() {
   kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
   kubectl -n "$NS" logs job/setup --tail=20
+  rakazo_up
   echo
   echo "Open WebUI: http://$(hostname -I | awk '{print $1}')"
+}
+
+# Rakazo, in the phases its k3s guide prescribes: foundation, migration, then the app.
+rakazo_up() {
+  local dir=k8s/rakazo ran want complete
+  [[ -f $dir/secrets.env ]] || return 0
+  kubectl apply -k "$dir" -l rakazo.example/phase=foundation
+  kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=5m
+  # The migration Job is immutable: on a new image, replace it once the previous run completed,
+  # keeping that run's logs.
+  ran=$(kubectl -n rakazo get job rakazo-migrate -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)
+  want=$(awk '/image:/{print $2}' "$dir/migrate.yaml")
+  if [[ -n $ran && $ran != "$want" ]]; then
+    complete=$(kubectl -n rakazo get job rakazo-migrate -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}')
+    [[ $complete == True ]] || die "The previous Rakazo migration did not complete: check it before upgrading."
+    kubectl -n rakazo logs job/rakazo-migrate >"$dir/migration-previous.log"
+    kubectl -n rakazo delete job rakazo-migrate
+  fi
+  kubectl apply -k "$dir" -l rakazo.example/phase=migrate
+  kubectl -n rakazo wait --for=condition=complete job/rakazo-migrate --timeout=15m
+  kubectl apply -k "$dir" -l rakazo.example/phase=app
+  kubectl -n rakazo rollout status deployment -l rakazo.example/phase=app --timeout=15m
+  echo "Rakazo: $(grep '^WEB_ORIGIN=' "$dir/config.env" | cut -d= -f2-)"
 }
 
 tailscale_serve() {
@@ -137,13 +162,17 @@ status() {
   kubectl -n "$NS" get pods,svc,ingress
   echo
   kubectl -n open-webui-terminals get pods,pvc 2>/dev/null
+  echo
+  kubectl -n rakazo get pods 2>/dev/null
+  kubectl -n rakazo-sandboxes get pods 2>/dev/null
 }
 
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
     open-webui | llama-cpp | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama-cpp|terminals|setup" ;;
+    rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
+    *) die "Usage: $0 logs open-webui|llama-cpp|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

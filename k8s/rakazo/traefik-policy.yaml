@@ -1,0 +1,26 @@
+# Traefik's `rakazo` entry point only admits the local `tailscale serve` hop, which arrives from the
+# node's pod-network address; LAN and tailnet clients keep their own address and are refused.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: traefik
+  namespace: kube-system
+  labels:
+    rakazo.example/phase: foundation
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: web
+        - port: traefik
+        - port: websecure
+        - port: metrics
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.1/32
+      ports:
+        - port: rakazo
