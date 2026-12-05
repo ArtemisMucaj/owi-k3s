@@ -1,0 +1,12 @@
+# k3s's Traefik listens on port 80 only. Port 443 stays free for Tailscale.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      websecure:
+        expose:
+          default: false

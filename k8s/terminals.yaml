@@ -1,0 +1,154 @@
+# Per-user terminals: the open-webui/terminals orchestrator creates one Open Terminal pod (with its
+# own volume) per user in the open-webui-terminals namespace, and removes idle ones.
+# License: free for personal, non-commercial use only (Open WebUI Enterprise License, Personal Use Exception).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: terminals
+  namespace: open-webui
+---
+# Only what the orchestrator does, and only in the terminals namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: terminals
+  namespace: open-webui-terminals
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, persistentvolumeclaims, secrets]
+    verbs: [get, list, watch, create, delete, patch, update]
+  - apiGroups: [""]
+    resources: [pods/log, pods/exec]
+    verbs: [get, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: terminals
+  namespace: open-webui-terminals
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: terminals
+subjects:
+  - kind: ServiceAccount
+    name: terminals
+    namespace: open-webui
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terminals-data
+  namespace: open-webui
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terminals
+  namespace: open-webui
+  labels:
+    app: terminals
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: terminals
+  template:
+    metadata:
+      labels:
+        app: terminals
+    spec:
+      serviceAccountName: terminals
+      # No automatic service variables: the Service "terminals" would set TERMINALS_PORT, which the
+      # orchestrator still reads as its own (legacy) port setting.
+      enableServiceLinks: false
+      containers:
+        - name: terminals
+          image: ghcr.io/open-webui/terminals:0.5.2
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: MACHINES_BACKEND
+              value: kubernetes
+            - name: MACHINES_IMAGE  # each user's terminal; pinned so updates happen when you choose
+              value: ghcr.io/open-webui/open-terminal:0.18.9
+            - name: MACHINES_KUBERNETES_NAMESPACE
+              value: open-webui-terminals
+            - name: MACHINES_KUBERNETES_STORAGE_CLASS
+              value: local-path
+            - name: MACHINES_KUBERNETES_STORAGE_SIZE
+              value: 5Gi
+            - name: MACHINES_MAX_CPU
+              value: "2"
+            - name: MACHINES_MAX_MEMORY
+              value: 2Gi
+            - name: MACHINES_IDLE_TIMEOUT_MINUTES
+              value: "30"
+            - name: MACHINES_API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: MACHINES_API_KEY}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: terminals-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: terminals
+  namespace: open-webui
+spec:
+  selector:
+    app: terminals
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+# Users' terminals reach the internet, but not each other, the cluster or the LAN.
+# Only the orchestrator may connect to them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolate-terminals
+  namespace: open-webui-terminals
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: open-webui}
+          podSelector:
+            matchLabels: {app: terminals}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
