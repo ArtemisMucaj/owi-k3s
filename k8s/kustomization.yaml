@@ -7,16 +7,9 @@ resources:
   - namespaces.yaml
   - gpu.yaml
   - open-webui.yaml
-  - llama-cpp.yaml
+  - strata.yaml
   - terminals.yaml
   - setup-job.yaml
-
-# The llama.cpp router's model presets.
-configMapGenerator:
-  - name: llama-models
-    namespace: open-webui
-    files:
-      - models.ini=llama-models.ini
 
 # Secrets come from k8s/.env (git-ignored); see .env.example.
 secretGenerator:

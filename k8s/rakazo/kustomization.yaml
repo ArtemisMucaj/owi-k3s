@@ -14,7 +14,9 @@ resources:
   - sandbox-policy.yaml
   - ingress.yaml
   - traefik-policy.yaml
-  - llama-policy.yaml
+  - strata-policy.yaml
+patches:
+  - path: strata-key.yaml
 configMapGenerator:
   - name: rakazo-config
     namespace: rakazo

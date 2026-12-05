@@ -19,7 +19,7 @@ Usage: $0 <command>
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
   status             show what's running
-  logs <name>        follow logs: open-webui, llama-cpp, terminals, setup, rakazo-api, rakazo-worker or rakazo-web
+  logs <name>        follow logs: open-webui, strata, terminals, setup, rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -77,14 +77,14 @@ build() {
 
 has_env() { grep -qE "^$1=.+" "$ENV_FILE"; }
 
-# set_env KEY VALUE: any characters allowed in VALUE; the file stays private.
+# set_env KEY VALUE [FILE]: any characters allowed in VALUE; the file ($ENV_FILE by default) stays private.
 set_env() {
-  local tmp
-  tmp=$(mktemp "$ENV_FILE.XXXXXX")
-  grep -v "^$1=" "$ENV_FILE" >"$tmp" || true
+  local file=${3:-$ENV_FILE} tmp
+  tmp=$(mktemp "$file.XXXXXX")
+  grep -v "^$1=" "$file" >"$tmp" || true
   printf '%s=%s\n' "$1" "$2" >>"$tmp"
   chmod 600 "$tmp"
-  mv "$tmp" "$ENV_FILE"
+  mv "$tmp" "$file"
 }
 
 # ask KEY PROMPT: prompts only if KEY has no value yet. Input is hidden except for the email.
@@ -104,7 +104,7 @@ ask() {
 fill_env() {
   [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   local key
-  for key in WEBUI_SECRET_KEY MACHINES_API_KEY; do
+  for key in WEBUI_SECRET_KEY MACHINES_API_KEY STRATA_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
@@ -114,11 +114,14 @@ fill_env() {
 
 up() {
   fill_env
-  # llama.cpp runs in k3s, on the GPU and 172.17.0.1:1234 a host llama-server would also want.
+  # Strata runs in k3s, on the GPU and 172.17.0.1:1234 a host llama-server would also want.
   if systemctl --user is-active --quiet llama-server.service 2>/dev/null; then
     die "Stop the old llama.cpp service first (k3s takes over its GPU and port):
   systemctl --user disable --now llama-server.service"
   fi
+  # Strata replaced the llama.cpp router: free the GPU and the host port it held.
+  kubectl -n "$NS" delete deployment/llama-cpp service/llama-cpp --ignore-not-found
+  kubectl -n "$NS" get configmap -o name | grep '^configmap/llama-models' | xargs -r kubectl -n "$NS" delete
   # Jobs can't be changed in place: re-create the setup job so it runs again.
   kubectl -n "$NS" delete job setup --ignore-not-found
   kubectl apply -k k8s
@@ -132,8 +135,11 @@ up() {
 
 # Rakazo, in the phases its k3s guide prescribes: foundation, migration, then the app.
 rakazo_up() {
-  local dir=k8s/rakazo ran want complete
+  local dir=k8s/rakazo ran want complete key
   [[ -f $dir/secrets.env ]] || return 0
+  # Rakazo reaches Strata with the same key as Open WebUI.
+  key=$(grep '^STRATA_API_KEY=' "$ENV_FILE" | cut -d= -f2-)
+  grep -qxF "RAKAZO_LOCAL_MODELS_API_KEY=$key" "$dir/secrets.env" || set_env RAKAZO_LOCAL_MODELS_API_KEY "$key" "$dir/secrets.env"
   kubectl apply -k "$dir" -l rakazo.example/phase=foundation
   kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=5m
   # The migration Job is immutable: on a new image, replace it once the previous run completed,
@@ -170,9 +176,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama-cpp | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | strata | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama-cpp|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|strata|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

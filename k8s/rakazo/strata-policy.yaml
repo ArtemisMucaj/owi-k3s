@@ -1,8 +1,8 @@
-# Added to the example's policies (they add up): the API and worker may reach llama.cpp.
+# Added to the example's policies (they add up): the API and worker may reach Strata.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: rakazo-llama-cpp
+  name: rakazo-strata
   namespace: rakazo
   labels:
     rakazo.example/phase: foundation
@@ -19,6 +19,6 @@ spec:
               kubernetes.io/metadata.name: open-webui
           podSelector:
             matchLabels:
-              app: llama-cpp
+              app: strata
       ports:
         - port: 8080

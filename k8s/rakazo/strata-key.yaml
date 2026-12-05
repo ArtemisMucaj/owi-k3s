@@ -1,0 +1,30 @@
+# Strata's API key (RAKAZO_LOCAL_MODELS_API_KEY in secrets.env) for the API and the worker.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rakazo-api
+  namespace: rakazo
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: RAKAZO_LOCAL_MODELS_API_KEY
+              valueFrom:
+                secretKeyRef: {name: rakazo-secrets, key: RAKAZO_LOCAL_MODELS_API_KEY}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rakazo-worker
+  namespace: rakazo
+spec:
+  template:
+    spec:
+      containers:
+        - name: worker
+          env:
+            - name: RAKAZO_LOCAL_MODELS_API_KEY
+              valueFrom:
+                secretKeyRef: {name: rakazo-secrets, key: RAKAZO_LOCAL_MODELS_API_KEY}

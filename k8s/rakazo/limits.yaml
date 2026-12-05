@@ -1,5 +1,5 @@
 # From Rakazo's k3s example (Apache-2.0), with 3 GiB computers instead of 4 GiB:
-# this machine also runs Open WebUI and llama.cpp. At most two computers at once.
+# this machine also runs Open WebUI and Strata. At most two computers at once.
 apiVersion: v1
 kind: ResourceQuota
 metadata:

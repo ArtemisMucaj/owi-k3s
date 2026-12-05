@@ -1,0 +1,102 @@
+# Strata (github.com/Niko1221/Strata) on the GPU, serving Qwen4-35B-A3B. The model is bigger than the
+# card: Strata keeps what fits in VRAM and reads the rest from RAM and the SSD.
+#   - Open WebUI:        http://strata.open-webui:8080/v1
+#   - Docker containers: http://172.17.0.1:1234/v1
+# Clients send `Authorization: Bearer $STRATA_API_KEY` (k8s/.env). The first start downloads the
+# model (~34 GB) into /data; `owi logs strata` shows the progress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: strata
+  namespace: open-webui
+  labels:
+    app: strata
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # one GPU, and the host port can only be bound once
+  selector:
+    matchLabels:
+      app: strata
+  template:
+    metadata:
+      labels:
+        app: strata
+    spec:
+      runtimeClassName: nvidia
+      # Strata drains and unloads the model on SIGTERM.
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: strata
+          # cuda12: the image for Pascal cards (GTX 10 series).
+          image: ghcr.io/niko1221/strata:0.2.28-cuda12
+          env:
+            - name: FAMILY
+              value: qwen4-35b-a3b
+            # Strata's own ~5-bit build: 96.8% same next token as the original (Compact, the smaller
+            # one, is 89%). UD-Q4_K_XL (Unsloth's Q4 GGUF) wants about 64 GB of RAM.
+            - name: MODEL
+              value: Balanced
+            - name: CONTEXT
+              value: 64k
+            - name: PARALLEL
+              value: "1"
+            - name: VISION
+              value: "off"
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: STRATA_API_KEY}
+          ports:
+            - name: http
+              containerPort: 8080
+              # Only on Docker's bridge address: reachable from this machine and its containers, not the LAN.
+              hostIP: 172.17.0.1
+              hostPort: 1234
+          securityContext:
+            capabilities:
+              add: [IPC_LOCK]  # lets the engine pin the experts it keeps in RAM
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: shm
+              mountPath: /dev/shm
+          # The port opens once the model is downloaded and loaded: allow hours for the first start.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            failureThreshold: 480
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            failureThreshold: 5
+          # No memory limit: Strata plans from the machine's RAM.
+          resources:
+            requests: {cpu: 500m, memory: 4Gi}
+            limits:
+              nvidia.com/gpu: 1
+      volumes:
+        # The model, its prepared pack, tuning results and settings.
+        - name: data
+          hostPath:
+            path: /home/amucaj/.local/share/strata
+            type: DirectoryOrCreate
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: strata
+  namespace: open-webui
+spec:
+  selector:
+    app: strata
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

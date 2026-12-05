@@ -1,7 +1,7 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), installs the bundled function, then registers llama.cpp and the per-user
+from WEBUI_ADMIN_*), installs the bundled function, then registers Strata and the per-user
 terminals. Connections are merged, so ones added by hand in the UI are kept.
 """
 import os
@@ -13,7 +13,9 @@ sys.path.insert(0, "/opt/openwebui-claude-sdk/scripts")
 import install_function  # noqa: E402  (bundled with the image; provides call() and main())
 
 URL = "http://open-webui"
-LLAMA_URL = "http://llama-cpp.open-webui:8080/v1"
+STRATA_URL = "http://strata.open-webui:8080/v1"
+# The llama.cpp router Strata replaced: its connection is removed.
+OLD_URLS = ["http://llama-cpp.open-webui:8080/v1"]
 TERMINALS = {
     "id": "k3s-terminals",
     "name": "Terminals",
@@ -57,22 +59,29 @@ def sign_in():
     return res["token"]
 
 
-def register_llama(token):
+def register_strata(token):
     config = call(token, "GET", "/openai/config")
-    urls, keys = config["OPENAI_API_BASE_URLS"], config["OPENAI_API_KEYS"]
-    configs = config.get("OPENAI_API_CONFIGS") or {}
-    if LLAMA_URL not in urls:
-        urls.append(LLAMA_URL)
-        keys.append("none")
-    index = str(urls.index(LLAMA_URL))
-    configs[index] = {**configs.get(index, {}), "enable": True, "connection_type": "local"}
+    old = config.get("OPENAI_API_CONFIGS") or {}
+    # Connection settings are keyed by position: rebuild them without the old connections.
+    kept = [(url, key, old.get(str(i), {}))
+            for i, (url, key) in enumerate(zip(config["OPENAI_API_BASE_URLS"], config["OPENAI_API_KEYS"]))
+            if url not in OLD_URLS]
+    if STRATA_URL not in [url for url, _, _ in kept]:
+        kept.append((STRATA_URL, "", {}))
+    urls, keys, configs = [], [], {}
+    for i, (url, key, conf) in enumerate(kept):
+        urls.append(url)
+        if url == STRATA_URL:
+            key, conf = os.environ["STRATA_API_KEY"], {**conf, "enable": True, "connection_type": "local"}
+        keys.append(key)
+        configs[str(i)] = conf
     call(token, "POST", "/openai/config/update", {
         "ENABLE_OPENAI_API": True,
         "OPENAI_API_BASE_URLS": urls,
         "OPENAI_API_KEYS": keys,
         "OPENAI_API_CONFIGS": configs,
     })
-    print("Registered llama.cpp.")
+    print("Registered Strata.")
 
 
 def register_terminals(token):
@@ -87,7 +96,7 @@ def main():
     token = sign_in()
     os.environ.update(OPENWEBUI_URL=URL, OPENWEBUI_API_KEY=token)
     install_function.main()
-    register_llama(token)
+    register_strata(token)
     register_terminals(token)
 
 
