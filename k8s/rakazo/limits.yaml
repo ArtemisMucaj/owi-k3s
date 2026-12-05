@@ -1,0 +1,35 @@
+# From Rakazo's k3s example (Apache-2.0), with 3 GiB computers instead of 4 GiB:
+# this machine also runs Open WebUI and llama.cpp. At most two computers at once.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: rakazo-computers
+  labels:
+    rakazo.example/phase: foundation
+  namespace: rakazo-sandboxes
+spec:
+  hard:
+    pods: "2"
+    limits.cpu: "4"
+    limits.memory: 6Gi
+    requests.ephemeral-storage: 4Gi
+    limits.ephemeral-storage: 16Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: rakazo-computers
+  labels:
+    rakazo.example/phase: foundation
+  namespace: rakazo-sandboxes
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "2"
+        memory: 3Gi
+        ephemeral-storage: 8Gi
+      defaultRequest:
+        cpu: "2"
+        memory: 3Gi
+        ephemeral-storage: 2Gi

@@ -1,0 +1,106 @@
+# Rakazo's data, in place: each claim is bound to an existing folder in ~/rakazo/data
+# (the former Docker Compose volumes). Retain: deleting a claim never deletes the folder.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rakazo-database
+  labels:
+    rakazo.example/phase: foundation
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: rakazo
+    name: rakazo-database
+  hostPath:
+    path: /home/amucaj/rakazo/data/postgres
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rakazo-data
+  labels:
+    rakazo.example/phase: foundation
+spec:
+  capacity:
+    storage: 30Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: rakazo
+    name: rakazo-data
+  hostPath:
+    path: /home/amucaj/rakazo/data/app
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rakazo-web-assets
+  labels:
+    rakazo.example/phase: foundation
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: rakazo
+    name: rakazo-web-assets
+  hostPath:
+    path: /home/amucaj/rakazo/data/webassets
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rakazo-database
+  labels:
+    rakazo.example/phase: foundation
+  namespace: rakazo
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: rakazo-database
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rakazo-data
+  labels:
+    rakazo.example/phase: foundation
+  namespace: rakazo
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: rakazo-data
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rakazo-web-assets
+  labels:
+    rakazo.example/phase: foundation
+  namespace: rakazo
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: rakazo-web-assets
+  resources:
+    requests:
+      storage: 2Gi

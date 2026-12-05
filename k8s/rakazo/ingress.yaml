@@ -1,0 +1,22 @@
+# Traefik's `rakazo` entry point (k3s/traefik-config.yaml) to the web Service.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rakazo-web
+  namespace: rakazo
+  labels:
+    rakazo.example/phase: app
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: rakazo
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rakazo-web
+                port:
+                  number: 5173
