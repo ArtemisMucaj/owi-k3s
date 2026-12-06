@@ -46,8 +46,8 @@ spec:
             httpGet: {path: /health, port: http}
             periodSeconds: 30
             failureThreshold: 5
-          # No memory limit: the models are memory-mapped, and Qwen4-35B-A3B is only fast while the OS
-          # keeps the experts that are not on the GPU (~8 GB) cached in RAM. A limit would cap that cache.
+          # No memory limit: the models are memory-mapped, and a MoE model whose experts are in RAM is only
+          # fast while the OS keeps them cached. A limit would cap that cache.
           resources:
             requests: {cpu: 500m, memory: 1Gi}
             limits:
