@@ -11,6 +11,13 @@ resources:
   - terminals.yaml
   - setup-job.yaml
 
+configMapGenerator:
+  - name: strata-scripts
+    namespace: open-webui
+    files:
+      - strata-start.sh
+      - strata-engine.sh
+
 # Secrets come from k8s/.env (git-ignored); see .env.example.
 secretGenerator:
   - name: open-webui

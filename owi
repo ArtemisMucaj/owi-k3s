@@ -141,6 +141,7 @@ rakazo_up() {
   key=$(grep '^STRATA_API_KEY=' "$ENV_FILE" | cut -d= -f2-)
   grep -qxF "RAKAZO_LOCAL_MODELS_API_KEY=$key" "$dir/secrets.env" || set_env RAKAZO_LOCAL_MODELS_API_KEY "$key" "$dir/secrets.env"
   kubectl apply -k "$dir" -l rakazo.example/phase=foundation
+  kubectl -n rakazo delete networkpolicy rakazo-llama-cpp --ignore-not-found  # before Strata
   kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=5m
   # The migration Job is immutable: on a new image, replace it once the previous run completed,
   # keeping that run's logs.

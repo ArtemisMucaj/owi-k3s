@@ -1,5 +1,6 @@
 # Strata (github.com/Niko1221/Strata) on the GPU, serving Qwen4-35B-A3B. The model is bigger than the
-# card: Strata keeps what fits in VRAM and reads the rest from RAM and the SSD.
+# card: Strata keeps the most used experts in VRAM, STRATA_RAM_BUDGET_MIB more in RAM, and reads the rest
+# from the SSD. strata-start.sh explains why it starts Strata itself.
 #   - Open WebUI:        http://strata.open-webui:8080/v1
 #   - Docker containers: http://172.17.0.1:1234/v1
 # Clients send `Authorization: Bearer $STRATA_API_KEY` (k8s/.env). The first start downloads the
@@ -30,7 +31,15 @@ spec:
         - name: strata
           # cuda12: the image for Pascal cards (GTX 10 series).
           image: ghcr.io/niko1221/strata:0.2.28-cuda12
+          command: ["/usr/bin/tini", "--", "sh", "/opt/owi/strata-start.sh"]
           env:
+            # Pinned RAM for experts. Open WebUI, Rakazo and its computers need the rest of the 15 GB;
+            # 8192 measured ~20% faster, with ~2 GB left for everything else.
+            - name: STRATA_RAM_BUDGET_MIB
+              value: "6144"
+            - name: MODEL_ID
+              value: qwen4-35b-a3b-balanced
+            # FAMILY to VISION: Strata's first-time setup.
             - name: FAMILY
               value: qwen4-35b-a3b
             # Strata's own ~5-bit build: 96.8% same next token as the original (Compact, the smaller
@@ -43,7 +52,7 @@ spec:
               value: "1"
             - name: VISION
               value: "off"
-            - name: API_KEY
+            - name: STRATA_API_KEY
               valueFrom:
                 secretKeyRef: {name: open-webui, key: STRATA_API_KEY}
           ports:
@@ -60,6 +69,8 @@ spec:
               mountPath: /data
             - name: shm
               mountPath: /dev/shm
+            - name: scripts
+              mountPath: /opt/owi
           # The port opens once the model is downloaded and loaded: allow hours for the first start.
           startupProbe:
             httpGet: {path: /health, port: http}
@@ -83,6 +94,10 @@ spec:
           hostPath:
             path: /home/amucaj/.local/share/strata
             type: DirectoryOrCreate
+        - name: scripts
+          configMap:
+            name: strata-scripts
+            defaultMode: 0755
         - name: shm
           emptyDir:
             medium: Memory
