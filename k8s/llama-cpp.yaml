@@ -23,7 +23,7 @@ spec:
       runtimeClassName: nvidia
       containers:
         - name: llama-cpp
-          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12211
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13024
           # llama.cpp wants `--flag value`, not `--flag=value`.
           args: [--models-preset, /config/models.ini, --models-max, "1", --host, 0.0.0.0, --port, "8080"]
           ports:
@@ -46,10 +46,11 @@ spec:
             httpGet: {path: /health, port: http}
             periodSeconds: 30
             failureThreshold: 5
+          # No memory limit: the models are memory-mapped, and a MoE model whose experts are in RAM is only
+          # fast while the OS keeps them cached. A limit would cap that cache.
           resources:
             requests: {cpu: 500m, memory: 1Gi}
             limits:
-              memory: 10Gi
               nvidia.com/gpu: 1
       volumes:
         - name: models
