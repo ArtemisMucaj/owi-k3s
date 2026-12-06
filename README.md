@@ -14,8 +14,8 @@ sudo ./owi install          # NVIDIA Container Toolkit + k3s
 Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other commands.
 
 The models are in `~/.lmstudio/models` and listed in `k8s/llama-models.ini`. Qwen4-35B-A3B is ISTA-DASLab's
-[GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) IQ3_XXS (`qwen4-35b-a3b`, ~27 tokens/s on a
-GTX 1080) and IQ2_S (`qwen4-35b-a3b-fast`, ~34 tokens/s). Their second file is the n-gram table, here Unsloth's
+[GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) IQ3_XXS (`qwen4-35b-a3b`, ~25 tokens/s on a
+GTX 1080) and IQ2_S (`qwen4-35b-a3b-fast`, ~31 tokens/s), both with a 128K context. Their second file is the n-gram table, here Unsloth's
 (any Qwen4 `-00002-of-00002.gguf` works):
 
 ```sh
