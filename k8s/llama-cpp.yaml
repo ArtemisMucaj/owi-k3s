@@ -23,7 +23,7 @@ spec:
       runtimeClassName: nvidia
       containers:
         - name: llama-cpp
-          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13024
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13043
           # llama.cpp wants `--flag value`, not `--flag=value`.
           args: [--models-preset, /config/models.ini, --models-max, "1", --host, 0.0.0.0, --port, "8080"]
           ports:
