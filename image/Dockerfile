@@ -1,7 +1,7 @@
 # Open WebUI image for owi.
-FROM ghcr.io/open-webui/open-webui:v0.13.5
+FROM ghcr.io/open-webui/open-webui:v0.14.0
 
-RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.332 \
+RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.337 \
  && install -m 0755 "$(readlink -f "$HOME/.local/bin/claude")" /usr/local/bin/claude \
  && rm -rf "$HOME/.local/bin/claude" "$HOME/.local/share/claude" "$HOME/.claude" "$HOME/.claude.json" \
  && claude --version
