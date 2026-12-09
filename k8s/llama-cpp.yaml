@@ -26,6 +26,10 @@ spec:
           image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13043
           # llama.cpp wants `--flag value`, not `--flag=value`.
           args: [--models-preset, /config/models.ini, --models-max, "1", --host, 0.0.0.0, --port, "8080"]
+          env:
+            # Pin the mmap'd experts in place (off by default on Linux) so the GPU uploads them faster:
+            # +5-9% decode on the GTX 1080. llama.cpp pins at most half the RAM minus 4 GiB.
+            - {name: GGML_CUDA_REGISTER_HOST, value: "1"}
           ports:
             - name: http
               containerPort: 8080
