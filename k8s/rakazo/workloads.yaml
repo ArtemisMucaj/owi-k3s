@@ -24,7 +24,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: api
-          image: ghcr.io/elie222/rakazo/app@sha256:7a9d349f98c769de24b42e70e004e9fa3f4c1c477974a10906f6b76f84249f02
+          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -136,7 +136,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: worker
-          image: ghcr.io/elie222/rakazo/app@sha256:7a9d349f98c769de24b42e70e004e9fa3f4c1c477974a10906f6b76f84249f02
+          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -223,7 +223,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: web
-          image: ghcr.io/elie222/rakazo/app@sha256:7a9d349f98c769de24b42e70e004e9fa3f4c1c477974a10906f6b76f84249f02
+          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
