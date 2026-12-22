@@ -1,20 +1,19 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), installs the bundled function, then registers llama.cpp, the Vibe
-router and the per-user terminals. Connections are merged, so ones added by hand in the UI are kept.
+from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint and the per-user terminals.
+Standard library only. Connections are merged, so ones added by hand in the UI are kept.
 """
+import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
-
-sys.path.insert(0, "/opt/openwebui-claude-sdk/scripts")
-import install_function  # noqa: E402  (bundled with the image; provides call() and main())
 
 URL = "http://open-webui"
 LLAMA_URL = "http://llama-cpp.open-webui:8080/v1"
-ROUTER_URL = "http://vibe-router.open-webui:8787/v1"
+OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
 TERMINALS = {
     "id": "k3s-terminals",
     "name": "Terminals",
@@ -29,8 +28,23 @@ TERMINALS = {
 }
 
 
+def request(token, method, path, body=None):
+    """The status and the answer: parsed JSON, or text for an error."""
+    req = urllib.request.Request(
+        URL + path,
+        method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return res.status, json.load(res)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+
+
 def call(token, method, path, body=None):
-    status, res = install_function.call(URL, token, method, path, body)
+    status, res = request(token, method, path, body)
     if status != 200:
         sys.exit(f"{method} {path} failed ({status}): {res}")
     return res
@@ -49,13 +63,24 @@ def wait_ready(timeout=900):
 
 def sign_in():
     email = os.environ["OWI_ADMIN_EMAIL"]
-    status, res = install_function.call(
-        URL, "", "POST", "/api/v1/auths/signin", {"email": email, "password": os.environ["OWI_ADMIN_PASSWORD"]}
+    status, res = request(
+        "", "POST", "/api/v1/auths/signin", {"email": email, "password": os.environ["OWI_ADMIN_PASSWORD"]}
     )
     if status != 200:
         sys.exit(f"Could not sign in as {email} ({status}). If you changed the admin password in the UI, "
                  "put it in k8s/.env and run `owi up` again.")
     return res["token"]
+
+
+def rename_connection(token, old, new):
+    """Earlier versions of owi had another address for openai-endpoint. Its settings are kept."""
+    config = call(token, "GET", "/openai/config")
+    urls = config["OPENAI_API_BASE_URLS"]
+    if old not in urls or new in urls:
+        return
+    urls[urls.index(old)] = new
+    call(token, "POST", "/openai/config/update", config)
+    print(f"Renamed {old} to {new}.")
 
 
 def register_models(token, name, url, key, connection_type):
@@ -85,13 +110,22 @@ def register_terminals(token):
     print("Registered the terminals.")
 
 
+def remove_claude_function(token):
+    """Earlier versions of owi installed a function for Claude. openai-endpoint replaces it."""
+    path = "/api/v1/functions/id/subscription"
+    if request(token, "GET", path)[0] == 200:
+        call(token, "DELETE", path + "/delete")
+        print("Removed the old Claude function.")
+
+
 def main():
     wait_ready()
     token = sign_in()
-    os.environ.update(OPENWEBUI_URL=URL, OPENWEBUI_API_KEY=token)
-    install_function.main()
     register_models(token, "llama.cpp", LLAMA_URL, "none", "local")
-    register_models(token, "the Vibe router", ROUTER_URL, os.environ["ROUTER_API_KEY"], "external")
+    for old in ("vibe-router", "ai-agents"):
+        rename_connection(token, f"http://{old}.open-webui:8787/v1", OPENAI_ENDPOINT_URL)
+    register_models(token, "openai-endpoint", OPENAI_ENDPOINT_URL, os.environ["OPENAI_ENDPOINT_API_KEY"], "external")
+    remove_claude_function(token)
     register_terminals(token)
 
 

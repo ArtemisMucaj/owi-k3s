@@ -1,8 +1,8 @@
-# Added to the example's policies (they add up): the API and worker may reach the Vibe router.
+# Added to the example's policies (they add up): the API and worker may reach openai-endpoint.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: rakazo-vibe-router
+  name: rakazo-openai-endpoint
   namespace: rakazo
   labels:
     rakazo.example/phase: foundation
@@ -19,6 +19,6 @@ spec:
               kubernetes.io/metadata.name: open-webui
           podSelector:
             matchLabels:
-              app: vibe-router
+              app: openai-endpoint
       ports:
         - port: 8787

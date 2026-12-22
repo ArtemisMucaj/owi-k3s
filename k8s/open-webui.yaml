@@ -1,4 +1,4 @@
-# Open WebUI (image built by `owi build`).
+# Open WebUI.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -33,15 +33,11 @@ spec:
     spec:
       containers:
         - name: open-webui
-          image: openwebui:local
-          imagePullPolicy: Never
+          image: ghcr.io/open-webui/open-webui:v0.14.3
           ports:
             - name: http
               containerPort: 8080
           env:
-            - name: CLAUDE_CODE_OAUTH_TOKEN
-              valueFrom:
-                secretKeyRef: {name: open-webui, key: CLAUDE_CODE_OAUTH_TOKEN}
             - name: WEBUI_SECRET_KEY
               valueFrom:
                 secretKeyRef: {name: open-webui, key: WEBUI_SECRET_KEY}

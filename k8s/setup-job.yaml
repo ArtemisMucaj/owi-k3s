@@ -1,5 +1,5 @@
 # Runs after each `owi up` (which re-creates it): sets up Open WebUI and registers
-# llama.cpp, the Vibe router and the per-user terminals.
+# llama.cpp, openai-endpoint and the per-user terminals.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -12,9 +12,12 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: setup
-          image: openwebui:local
-          imagePullPolicy: Never
-          command: ["python3", "/opt/bootstrap.py"]
+          # The same image as Open WebUI, for its Python.
+          image: ghcr.io/open-webui/open-webui:v0.14.3
+          command: ["python3", "/setup/bootstrap.py"]
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /setup
           env:
             - name: OWI_ADMIN_EMAIL
               valueFrom:
@@ -25,8 +28,12 @@ spec:
             - name: MACHINES_API_KEY
               valueFrom:
                 secretKeyRef: {name: open-webui, key: MACHINES_API_KEY}
-            - name: ROUTER_API_KEY
+            - name: OPENAI_ENDPOINT_API_KEY
               valueFrom:
-                secretKeyRef: {name: open-webui, key: ROUTER_API_KEY}
+                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: bootstrap

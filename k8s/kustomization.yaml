@@ -8,16 +8,21 @@ resources:
   - gpu.yaml
   - open-webui.yaml
   - llama-cpp.yaml
-  - vibe-router.yaml
+  - openai-endpoint.yaml
   - terminals.yaml
   - setup-job.yaml
 
-# The llama.cpp router's model presets.
 configMapGenerator:
+  # The llama.cpp router's model presets.
   - name: llama-models
     namespace: open-webui
     files:
       - models.ini=llama-models.ini
+  # What the setup job runs.
+  - name: bootstrap
+    namespace: open-webui
+    files:
+      - bootstrap.py
 
 # Secrets come from k8s/.env (git-ignored); see .env.example.
 secretGenerator:
