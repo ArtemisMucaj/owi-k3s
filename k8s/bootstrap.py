@@ -1,7 +1,7 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint and the per-user terminals.
+from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint, the voice and the per-user terminals.
 Standard library only. Connections are merged, so ones added by hand in the UI are kept.
 """
 import json
@@ -12,8 +12,10 @@ import urllib.error
 import urllib.request
 
 URL = "http://open-webui"
-LLAMA_URL = "http://llama-cpp.open-webui:8080/v1"
+LLAMA_URL = "http://llama.open-webui:8080/v1"
 OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
+VOICE_MODEL = "lfm3-omni-2b"
+VOICE = "female"
 TERMINALS = {
     "id": "k3s-terminals",
     "name": "Terminals",
@@ -72,17 +74,6 @@ def sign_in():
     return res["token"]
 
 
-def rename_connection(token, old, new):
-    """Earlier versions of owi had another address for openai-endpoint. Its settings are kept."""
-    config = call(token, "GET", "/openai/config")
-    urls = config["OPENAI_API_BASE_URLS"]
-    if old not in urls or new in urls:
-        return
-    urls[urls.index(old)] = new
-    call(token, "POST", "/openai/config/update", config)
-    print(f"Renamed {old} to {new}.")
-
-
 def register_models(token, name, url, key, connection_type):
     config = call(token, "GET", "/openai/config")
     urls, keys = config["OPENAI_API_BASE_URLS"], config["OPENAI_API_KEYS"]
@@ -101,6 +92,21 @@ def register_models(token, name, url, key, connection_type):
         "OPENAI_API_CONFIGS": configs,
     })
     print(f"Registered {name}.")
+
+
+def register_voice(token):
+    """Listen and speak with the local model, unless another engine was chosen in the UI."""
+    config = call(token, "GET", "/api/v1/audio/config")
+    local = {"ENGINE": "openai", "OPENAI_API_BASE_URL": LLAMA_URL, "OPENAI_API_KEY": "none", "MODEL": VOICE_MODEL}
+    # An empty engine is Open WebUI's default: Whisper on the CPU to listen, the browser's voice to speak.
+    changed = False
+    for part, settings in (("stt", local), ("tts", {**local, "VOICE": VOICE})):
+        if not config[part]["ENGINE"]:
+            config[part].update(settings)
+            changed = True
+    if changed:
+        call(token, "POST", "/api/v1/audio/config/update", {"stt": config["stt"], "tts": config["tts"]})
+        print("Registered the voice.")
 
 
 def register_terminals(token):
@@ -122,10 +128,9 @@ def main():
     wait_ready()
     token = sign_in()
     register_models(token, "llama.cpp", LLAMA_URL, "none", "local")
-    for old in ("vibe-router", "ai-agents"):
-        rename_connection(token, f"http://{old}.open-webui:8787/v1", OPENAI_ENDPOINT_URL)
     register_models(token, "openai-endpoint", OPENAI_ENDPOINT_URL, os.environ["OPENAI_ENDPOINT_API_KEY"], "external")
     remove_claude_function(token)
+    register_voice(token)
     register_terminals(token)
 
 

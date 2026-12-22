@@ -1,28 +1,28 @@
 # llama.cpp router on the GPU: every model in llama-models.ini, loaded on demand, one at a time.
-#   - Open WebUI:      http://llama-cpp.open-webui:8080/v1
+#   - Open WebUI:      http://llama.open-webui:8080/v1
 #   - Docker containers: http://172.17.0.1:1234/v1
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: llama-cpp
+  name: llama
   namespace: open-webui
   labels:
-    app: llama-cpp
+    app: llama
 spec:
   replicas: 1
   strategy:
     type: Recreate  # one GPU, and the host port can only be bound once
   selector:
     matchLabels:
-      app: llama-cpp
+      app: llama
   template:
     metadata:
       labels:
-        app: llama-cpp
+        app: llama
     spec:
       runtimeClassName: nvidia
       containers:
-        - name: llama-cpp
+        - name: llama
           image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13559
           # llama.cpp wants `--flag value`, not `--flag=value`.
           args: [--models-preset, /config/models.ini, --models-max, "1", --host, 0.0.0.0, --port, "8080"]
@@ -77,11 +77,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: llama-cpp
+  name: llama
   namespace: open-webui
 spec:
   selector:
-    app: llama-cpp
+    app: llama
   ports:
     - name: http
       port: 8080

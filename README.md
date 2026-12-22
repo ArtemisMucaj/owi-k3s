@@ -32,6 +32,19 @@ To add them to Rakazo:
 
 It can sit next to other OpenAI-compatible connections.
 
+## Voice
+
+Open WebUI listens and speaks with a local model, LFM3-Omni-2B, in calls and for reading answers aloud. The model you chat with still writes the answers. Download it once, into the models folder set in `k8s/llama.yaml`:
+
+```sh
+hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2B-Q8_0.gguf \
+  --local-dir <models folder>/LiquidAI/LFM3-Omni-2B-GGUF
+```
+
+- The microphone only works over HTTPS, so use the Tailscale address.
+- For a male voice, set the voice to `male` in **Admin Panel → Settings → Audio**.
+- Chat with a Claude or Vibe model during calls. Only one local model fits on the GPU at a time.
+
 ## Terminals
 
 The per-user terminals use [open-webui/terminals](https://github.com/open-webui/terminals), which is free for personal, non-commercial use only.
