@@ -1,5 +1,5 @@
 # Runs after each `owi up` (which re-creates it): sets up Open WebUI and registers
-# llama.cpp, openai-endpoint, the voice and the per-user terminals.
+# llama.cpp, openai-endpoint, the voice, realtime calls and the per-user terminals.
 apiVersion: batch/v1
 kind: Job
 metadata:

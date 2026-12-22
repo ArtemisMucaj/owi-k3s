@@ -6,7 +6,7 @@ Open WebUI on k3s, with your llama.cpp models on the GPU and a personal terminal
 
 ```sh
 sudo ./owi install          # NVIDIA Container Toolkit + k3s
-./owi build                 # openai-endpoint image, imported into k3s
+./owi build                 # openai-endpoint and speech-to-speech images, imported into k3s
 ./owi up
 ./owi tailscale             # optional: https://<machine>.<tailnet>.ts.net:8443
 ```
@@ -44,6 +44,17 @@ hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2
 - The microphone only works over HTTPS, so use the Tailscale address.
 - For a male voice, set the voice to `male` in **Admin Panel → Settings → Audio**.
 - Chat with a Claude or Vibe model during calls. Only one local model fits on the GPU at a time.
+- Numbers and some words can come out wrong in French.
+
+### Realtime calls
+
+In a realtime call you talk freely and can interrupt. [speech-to-speech](https://github.com/huggingface/speech-to-speech) runs it on this machine: a small Mistral model makes small talk and passes your questions on to the model you chat with. Your voice stays here, only text goes to Mistral and to that model.
+
+- It needs the Vibe sign-in: `./owi login`.
+- In the Conduit app, set **Calls** to **Realtime** in the voice settings.
+- Expect 2 to 3 seconds before a reply, and about 5 plus the model's own time for a real question.
+- One call at a time.
+- To change the small model, edit `--model_name` in `k8s/speech-to-speech.yaml`.
 
 ## Terminals
 

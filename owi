@@ -6,6 +6,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 K3S_VERSION="${K3S_VERSION:-v1.37.3+k3s1}"
 OPENAI_ENDPOINT_REF="${OPENAI_ENDPOINT_REF:-main}"
 OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
+SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 NS=open-webui
 ENV_FILE=k8s/.env
 
@@ -14,14 +15,14 @@ usage() {
 Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
-  build              build the openai-endpoint image and import it into k3s
+  build              build the openai-endpoint and speech-to-speech images and import them into k3s
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
   status             show what's running
-  logs <name>        follow logs: open-webui, llama, openai-endpoint, terminals, setup, rakazo-api, rakazo-worker
-                     or rakazo-web
+  logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, terminals, setup,
+                     rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -61,6 +62,8 @@ build() {
   echo "openai-endpoint: $OPENAI_ENDPOINT_REF ($commit)"
   docker build -t "$OPENAI_ENDPOINT_IMAGE" --build-arg OPENAI_ENDPOINT_COMMIT="$commit" openai-endpoint/
   import "$OPENAI_ENDPOINT_IMAGE" .openai-endpoint-image-id openai-endpoint
+  docker build -t "$SPEECH_TO_SPEECH_IMAGE" speech-to-speech/
+  import "$SPEECH_TO_SPEECH_IMAGE" .speech-to-speech-image-id speech-to-speech
 }
 
 # commit_of REPO REF: the commit a branch or tag points to, or REF itself.
@@ -195,9 +198,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama | openai-endpoint | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | llama | openai-endpoint | speech-to-speech | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

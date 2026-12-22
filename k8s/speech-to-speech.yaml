@@ -1,0 +1,118 @@
+# Realtime calls in Open WebUI, with Hugging Face speech-to-speech.
+#   - Notices when you start and stop talking (on the CPU), and lets you interrupt.
+#   - llama listens and speaks. A small, fast model of openai-endpoint makes small talk and
+#     passes real questions on to the model you chat with.
+#   - It checks both at startup, so it restarts until they answer.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: speech-to-speech
+  namespace: open-webui
+  labels:
+    app: speech-to-speech
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: speech-to-speech
+  template:
+    metadata:
+      labels:
+        app: speech-to-speech
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: speech-to-speech
+          image: speech-to-speech:local
+          imagePullPolicy: Never
+          args:
+            - speech-to-speech
+            - serve
+            - --host=0.0.0.0
+            - --port=8765
+            - --stt=openai
+            - --openai_stt_base_url=http://llama:8080/v1
+            - --openai_stt_api_key=none
+            - --openai_stt_model=lfm3-omni-2b
+            - --tts=openai
+            - --openai_tts_base_url=http://llama:8080/v1
+            - --openai_tts_api_key=none
+            - --openai_tts_model=lfm3-omni-2b
+            - --openai_tts_voice=female
+            - --llm_backend=chat-completions
+            - --responses_api_base_url=http://openai-endpoint:8787/v1
+            # Claude models don't work here: they refuse the "I'm working on it" message, which ends the call.
+            - --model_name=mistral-5-0-nano
+            - --no_enable_live_transcription
+            # Speak each sentence as soon as it's written.
+            - --stream_batch_sentences=1
+          env:
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
+            - name: HOME
+              value: /tmp
+          ports:
+            - name: http
+              containerPort: 8765
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # It only listens once everything is loaded.
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 2Gi}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: speech-to-speech
+  namespace: open-webui
+spec:
+  selector:
+    app: speech-to-speech
+  ports:
+    - name: http
+      port: 8765
+      targetPort: http
+---
+# It asks for no key, so only Open WebUI may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: speech-to-speech
+  namespace: open-webui
+spec:
+  podSelector:
+    matchLabels:
+      app: speech-to-speech
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: open-webui
+      ports:
+        - port: http

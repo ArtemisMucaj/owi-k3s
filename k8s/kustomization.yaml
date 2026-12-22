@@ -9,6 +9,7 @@ resources:
   - open-webui.yaml
   - llama.yaml
   - openai-endpoint.yaml
+  - speech-to-speech.yaml
   - terminals.yaml
   - setup-job.yaml
 
