@@ -47,4 +47,6 @@ hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2
 
 ## Terminals
 
+Setup creates one terminal, "Terminal", that every user can pick in a chat. Each user gets their own machine and files. Admins can add more in Open WebUI.
+
 The per-user terminals use [open-webui/terminals](https://github.com/open-webui/terminals), which is free for personal, non-commercial use only.
