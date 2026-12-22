@@ -74,17 +74,6 @@ def sign_in():
     return res["token"]
 
 
-def rename_connection(token, old, new):
-    """Earlier versions of owi had other addresses. The settings of the connection are kept."""
-    config = call(token, "GET", "/openai/config")
-    urls = config["OPENAI_API_BASE_URLS"]
-    if old not in urls or new in urls:
-        return
-    urls[urls.index(old)] = new
-    call(token, "POST", "/openai/config/update", config)
-    print(f"Renamed {old} to {new}.")
-
-
 def register_models(token, name, url, key, connection_type):
     config = call(token, "GET", "/openai/config")
     urls, keys = config["OPENAI_API_BASE_URLS"], config["OPENAI_API_KEYS"]
@@ -138,10 +127,7 @@ def remove_claude_function(token):
 def main():
     wait_ready()
     token = sign_in()
-    rename_connection(token, "http://llama-cpp.open-webui:8080/v1", LLAMA_URL)
     register_models(token, "llama.cpp", LLAMA_URL, "none", "local")
-    for old in ("vibe-router", "ai-agents"):
-        rename_connection(token, f"http://{old}.open-webui:8787/v1", OPENAI_ENDPOINT_URL)
     register_models(token, "openai-endpoint", OPENAI_ENDPOINT_URL, os.environ["OPENAI_ENDPOINT_API_KEY"], "external")
     remove_claude_function(token)
     register_voice(token)

@@ -115,8 +115,6 @@ ask() {
 
 fill_env() {
   [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
-  # Its names in earlier versions.
-  sed -i -E 's/^(ROUTER|AI_AGENTS)_API_KEY=/OPENAI_ENDPOINT_API_KEY=/' "$ENV_FILE"
   local key
   for key in WEBUI_SECRET_KEY MACHINES_API_KEY OPENAI_ENDPOINT_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
@@ -135,8 +133,6 @@ up() {
   fi
   # Jobs can't be changed in place: re-create the setup job so it runs again.
   kubectl -n "$NS" delete job setup --ignore-not-found
-  # Names in earlier versions. Old and new would use the same sign-in or the same GPU.
-  kubectl -n "$NS" delete deployment,service vibe-router ai-agents llama-cpp --ignore-not-found
   kubectl apply -k k8s
   kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
@@ -150,9 +146,6 @@ up() {
 rakazo_up() {
   local dir=k8s/rakazo ran want complete applied
   [[ -f $dir/secrets.env ]] || return 0
-  # Names in earlier versions.
-  sed -i -E 's/(vibe-router|ai-agents)\.open-webui/openai-endpoint.open-webui/; s/llama-cpp\.open-webui/llama.open-webui/' "$dir/config.env"
-  kubectl -n rakazo delete networkpolicy rakazo-vibe-router rakazo-ai-agents rakazo-llama-cpp --ignore-not-found
   applied=$(kubectl apply -k "$dir" -l rakazo.example/phase=foundation)
   echo "$applied"
   kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=5m
