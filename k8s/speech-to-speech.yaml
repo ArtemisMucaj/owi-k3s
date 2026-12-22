@@ -45,7 +45,7 @@ spec:
             - --openai_tts_voice=female
             - --llm_backend=chat-completions
             - --responses_api_base_url=http://openai-endpoint:8787/v1
-            # Claude models don't work here: they refuse the "I'm working on it" message, which ends the call.
+            # claude-haiku works too, but is slower.
             - --model_name=mistral-5-0-nano
             - --no_enable_live_transcription
             # Speak each sentence as soon as it's written.
