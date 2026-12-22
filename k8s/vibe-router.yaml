@@ -1,0 +1,91 @@
+# OpenAI-compatible API over your Mistral Vibe account. Sign in once with `owi login`.
+#   - Open WebUI and Rakazo: http://vibe-router.open-webui:8787/v1, with ROUTER_API_KEY from k8s/.env
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vibe-router-home
+  namespace: open-webui
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibe-router
+  namespace: open-webui
+  labels:
+    app: vibe-router
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # one sign-in, used by one agent
+  selector:
+    matchLabels:
+      app: vibe-router
+  template:
+    metadata:
+      labels:
+        app: vibe-router
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes would add VIBE_* variables for this service, and Vibe reads those as settings.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: vibe-router
+          image: vibe-router:local
+          imagePullPolicy: Never
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: ROUTER_API_KEY}
+          ports:
+            - name: http
+              containerPort: 8787
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            # The sign-in and Vibe's own files.
+            - name: home
+              mountPath: /home/vibe
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 50m, memory: 384Mi}
+            limits: {memory: 1Gi}
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: vibe-router-home
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vibe-router
+  namespace: open-webui
+spec:
+  selector:
+    app: vibe-router
+  ports:
+    - name: http
+      port: 8787
+      targetPort: http
