@@ -23,7 +23,7 @@ spec:
       runtimeClassName: nvidia
       containers:
         - name: llama-cpp
-          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13043
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13559
           # llama.cpp wants `--flag value`, not `--flag=value`.
           args: [--models-preset, /config/models.ini, --models-max, "1", --host, 0.0.0.0, --port, "8080"]
           env:
@@ -43,6 +43,9 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
+            # Disk prompt cache (cache-disk in models.ini): long prompts survive sleep, model swaps and restarts.
+            - name: prompt-cache
+              mountPath: /cache
           readinessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
@@ -64,6 +67,12 @@ spec:
         - name: config
           configMap:
             name: llama-models
+        - name: prompt-cache
+          hostPath:
+            path: /home/amucaj/.cache/llama-prompt-cache
+            type: DirectoryOrCreate
+      # Time for the router's stop-timeout (models.ini) to write the prompts of a large context to disk.
+      terminationGracePeriodSeconds: 150
 ---
 apiVersion: v1
 kind: Service
