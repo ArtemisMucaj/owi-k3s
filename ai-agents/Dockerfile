@@ -4,10 +4,10 @@ RUN apt-get update -q && apt-get install -y -q --no-install-recommends ca-certif
 RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.355 \
  && install -D -m 0755 "$(readlink -f "$HOME/.local/bin/claude")" /out/bin/claude
 # A commit of mistral-openai-rs (`owi build` passes the exact one).
-ARG ROUTER_COMMIT
-RUN test -n "${ROUTER_COMMIT}" \
+ARG AI_AGENTS_COMMIT
+RUN test -n "${AI_AGENTS_COMMIT}" \
  && cargo install --locked --root /out \
-    --git https://github.com/ArtemisMucaj/mistral-openai-rs --rev "${ROUTER_COMMIT}"
+    --git https://github.com/ArtemisMucaj/mistral-openai-rs --rev "${AI_AGENTS_COMMIT}"
 
 FROM python:3.14-slim-trixie
 RUN pip install --no-cache-dir mistral-vibe==3.2.7

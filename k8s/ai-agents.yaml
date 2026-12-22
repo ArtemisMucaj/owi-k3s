@@ -1,9 +1,10 @@
 # OpenAI-compatible API over your Mistral Vibe account and your Claude plan.
 #   - Vibe: sign in once with `owi login`. Claude: uses CLAUDE_CODE_OAUTH_TOKEN from k8s/.env.
-#   - Open WebUI and Rakazo: http://vibe-router.open-webui:8787/v1, with ROUTER_API_KEY from k8s/.env
+#   - Open WebUI and Rakazo: http://ai-agents.open-webui:8787/v1, with AI_AGENTS_API_KEY from k8s/.env
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
+  # The name from earlier versions: a new one would lose the sign-in.
   name: vibe-router-home
   namespace: open-webui
 spec:
@@ -16,38 +17,36 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: vibe-router
+  name: ai-agents
   namespace: open-webui
   labels:
-    app: vibe-router
+    app: ai-agents
 spec:
   replicas: 1
   strategy:
     type: Recreate  # one sign-in, used by one agent
   selector:
     matchLabels:
-      app: vibe-router
+      app: ai-agents
   template:
     metadata:
       labels:
-        app: vibe-router
+        app: ai-agents
     spec:
       automountServiceAccountToken: false
-      # Kubernetes would add VIBE_* variables for this service, and Vibe reads those as settings.
-      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 1000
         seccompProfile: {type: RuntimeDefault}
       containers:
-        - name: vibe-router
-          image: vibe-router:local
+        - name: ai-agents
+          image: ai-agents:local
           imagePullPolicy: Never
           env:
             - name: API_KEY
               valueFrom:
-                secretKeyRef: {name: open-webui, key: ROUTER_API_KEY}
+                secretKeyRef: {name: open-webui, key: AI_AGENTS_API_KEY}
             - name: CLAUDE_CODE_OAUTH_TOKEN
               valueFrom:
                 secretKeyRef: {name: open-webui, key: CLAUDE_CODE_OAUTH_TOKEN}
@@ -85,11 +84,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vibe-router
+  name: ai-agents
   namespace: open-webui
 spec:
   selector:
-    app: vibe-router
+    app: ai-agents
   ports:
     - name: http
       port: 8787

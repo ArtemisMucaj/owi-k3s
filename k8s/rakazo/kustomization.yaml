@@ -15,7 +15,7 @@ resources:
   - ingress.yaml
   - traefik-policy.yaml
   - llama-policy.yaml
-  - vibe-policy.yaml
+  - ai-agents-policy.yaml
 configMapGenerator:
   - name: rakazo-config
     namespace: rakazo

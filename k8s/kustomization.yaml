@@ -8,7 +8,7 @@ resources:
   - gpu.yaml
   - open-webui.yaml
   - llama-cpp.yaml
-  - vibe-router.yaml
+  - ai-agents.yaml
   - terminals.yaml
   - setup-job.yaml
 
