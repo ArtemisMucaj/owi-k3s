@@ -6,7 +6,7 @@ Open WebUI on k3s, with your llama.cpp models on the GPU and a personal terminal
 
 ```sh
 sudo ./owi install          # NVIDIA Container Toolkit + k3s
-./owi build                 # Open WebUI and Vibe router images, imported into k3s
+./owi build                 # Vibe router image, imported into k3s
 ./owi up
 ./owi tailscale             # optional: https://<machine>.<tailnet>.ts.net:8443
 ```
@@ -20,7 +20,7 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 The Vibe router serves the models of both accounts, to Open WebUI and Rakazo:
 
 - **Vibe**: `./owi login` signs in to Mistral, by opening a link in any browser.
-- **Claude**: uses the token from `claude setup-token` that `./owi up` asks for. The models are `claude-opus`, `claude-sonnet` and `claude-haiku`. Open WebUI also lists Claude through its own function.
+- **Claude**: uses the token from `claude setup-token` that `./owi up` asks for. The models are `claude-opus`, `claude-sonnet` and `claude-haiku`.
 
 To add them to Rakazo:
 

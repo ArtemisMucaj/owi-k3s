@@ -4,9 +4,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 K3S_VERSION="${K3S_VERSION:-v1.37.3+k3s1}"
-PLUGIN_REF="${PLUGIN_REF:-main}"
 ROUTER_REF="${ROUTER_REF:-main}"
-IMAGE=openwebui:local
 ROUTER_IMAGE=vibe-router:local
 NS=open-webui
 ENV_FILE=k8s/.env
@@ -16,7 +14,7 @@ usage() {
 Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
-  build              build the Open WebUI and Vibe router images and import them into k3s
+  build              build the Vibe router image and import it into k3s
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of the Vibe router
@@ -57,13 +55,8 @@ install() {
 }
 
 build() {
-  # Pin the exact commits: the images record them, and a new commit means a rebuild.
+  # Pin the exact commit, so that a new one means a rebuild.
   local commit
-  commit=$(commit_of openwebui-claude-sdk "$PLUGIN_REF")
-  echo "Function: $PLUGIN_REF ($commit)"
-  docker build -t "$IMAGE" --build-arg PLUGIN_COMMIT="$commit" image/
-  import "$IMAGE" .image-id open-webui
-
   commit=$(commit_of mistral-openai-rs "$ROUTER_REF")
   echo "Vibe router: $ROUTER_REF ($commit)"
   docker build -t "$ROUTER_IMAGE" --build-arg ROUTER_COMMIT="$commit" vibe-router/
@@ -77,7 +70,7 @@ commit_of() {
   echo "${commit:-$2}"
 }
 
-# import IMAGE ID_FILE DEPLOYMENT: the import copies the whole image (~7 GB for Open WebUI) and the
+# import IMAGE ID_FILE DEPLOYMENT: the import copies the whole image and the
 # restart means downtime, so skip both if k3s already has this build.
 import() {
   local id

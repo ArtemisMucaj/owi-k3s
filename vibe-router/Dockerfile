@@ -1,7 +1,6 @@
 # OpenAI-compatible API over Mistral Vibe and Claude Code, for owi.
 FROM rust:1-slim-trixie AS build
 RUN apt-get update -q && apt-get install -y -q --no-install-recommends ca-certificates curl git
-# The same version as in image/Dockerfile.
 RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.355 \
  && install -D -m 0755 "$(readlink -f "$HOME/.local/bin/claude")" /out/bin/claude
 # A commit of mistral-openai-rs (`owi build` passes the exact one).

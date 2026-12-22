@@ -12,9 +12,12 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: setup
-          image: openwebui:local
-          imagePullPolicy: Never
-          command: ["python3", "/opt/bootstrap.py"]
+          # The same image as Open WebUI, for its Python.
+          image: ghcr.io/open-webui/open-webui:v0.14.3
+          command: ["python3", "/setup/bootstrap.py"]
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /setup
           env:
             - name: OWI_ADMIN_EMAIL
               valueFrom:
@@ -30,3 +33,7 @@ spec:
                 secretKeyRef: {name: open-webui, key: ROUTER_API_KEY}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: bootstrap
