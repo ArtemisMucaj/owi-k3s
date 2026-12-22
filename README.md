@@ -19,7 +19,15 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 
 `./owi login` signs in to Mistral, by opening a link in any browser. Your account's models then appear in Open WebUI.
 
-In Rakazo, add them in **Settings → Models → OpenAI-compatible**, with the URL `http://vibe-router.open-webui:8787/v1` and the `ROUTER_API_KEY` from `k8s/.env`.
+To add them to Rakazo:
+
+1. Get the key: `grep ROUTER_API_KEY k8s/.env | cut -d= -f2-`
+2. Open **Settings → Models → Add provider → OpenAI-compatible**.
+3. Paste the URL `http://vibe-router.open-webui:8787/v1`, then the key under **API key**.
+4. Under **Model**, tap the name of the model to use by default. The switches only enable models, and **Save** stays grey until one is chosen.
+5. Tap **Save**.
+
+It can sit next to other OpenAI-compatible connections.
 
 ## Terminals
 
