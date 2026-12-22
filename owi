@@ -5,7 +5,9 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 K3S_VERSION="${K3S_VERSION:-v1.37.3+k3s1}"
 PLUGIN_REF="${PLUGIN_REF:-main}"
+ROUTER_REF="${ROUTER_REF:-main}"
 IMAGE=openwebui:local
+ROUTER_IMAGE=vibe-router:local
 NS=open-webui
 ENV_FILE=k8s/.env
 
@@ -14,12 +16,14 @@ usage() {
 Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
-  build              build the Open WebUI image and import it into k3s
+  build              build the Open WebUI and Vibe router images and import them into k3s
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
+  login              sign in to Mistral Vibe, for the models of the Vibe router
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
   status             show what's running
-  logs <name>        follow logs: open-webui, llama-cpp, terminals, setup, rakazo-api, rakazo-worker or rakazo-web
+  logs <name>        follow logs: open-webui, llama-cpp, vibe-router, terminals, setup, rakazo-api, rakazo-worker
+                     or rakazo-web
 EOF
 }
 
@@ -53,25 +57,40 @@ install() {
 }
 
 build() {
-  # Pin the function's exact commit: the image records it, and a new commit means a rebuild.
+  # Pin the exact commits: the images record them, and a new commit means a rebuild.
   local commit
-  commit=$(git ls-remote https://github.com/ArtemisMucaj/openwebui-claude-sdk.git "$PLUGIN_REF" | awk 'NR==1{print $1}')
-  commit=${commit:-$PLUGIN_REF}
+  commit=$(commit_of openwebui-claude-sdk "$PLUGIN_REF")
   echo "Function: $PLUGIN_REF ($commit)"
   docker build -t "$IMAGE" --build-arg PLUGIN_COMMIT="$commit" image/
+  import "$IMAGE" .image-id open-webui
 
-  # The import copies ~7 GB and the restart means downtime: skip both if k3s already has this build.
+  commit=$(commit_of mistral-openai-rs "$ROUTER_REF")
+  echo "Vibe router: $ROUTER_REF ($commit)"
+  docker build -t "$ROUTER_IMAGE" --build-arg ROUTER_COMMIT="$commit" vibe-router/
+  import "$ROUTER_IMAGE" .router-image-id vibe-router
+}
+
+# commit_of REPO REF: the commit a branch or tag points to, or REF itself.
+commit_of() {
+  local commit
+  commit=$(git ls-remote "https://github.com/ArtemisMucaj/$1.git" "$2" | awk 'NR==1{print $1}')
+  echo "${commit:-$2}"
+}
+
+# import IMAGE ID_FILE DEPLOYMENT: the import copies the whole image (~7 GB for Open WebUI) and the
+# restart means downtime, so skip both if k3s already has this build.
+import() {
   local id
-  id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-  if [[ $id == "$(cat .image-id 2>/dev/null)" ]] && kubectl get nodes -o jsonpath='{..images[*].names}' | grep -q "$IMAGE"; then
-    echo "Image unchanged, already in k3s."
+  id=$(docker image inspect -f '{{.Id}}' "$1")
+  if [[ $id == "$(cat "$2" 2>/dev/null)" ]] && kubectl get nodes -o jsonpath='{..images[*].names}' | grep -q "$1"; then
+    echo "$1 unchanged, already in k3s."
     return
   fi
-  echo "Importing into k3s..."
-  docker save "$IMAGE" | sudo k3s ctr images import -
-  echo "$id" >.image-id
-  if kubectl -n "$NS" get deployment open-webui >/dev/null 2>&1; then
-    kubectl -n "$NS" rollout restart deployment/open-webui
+  echo "Importing $1 into k3s..."
+  docker save "$1" | sudo k3s ctr images import -
+  echo "$id" >"$2"
+  if kubectl -n "$NS" get deployment "$3" >/dev/null 2>&1; then
+    kubectl -n "$NS" rollout restart "deployment/$3"
   fi
 }
 
@@ -104,7 +123,7 @@ ask() {
 fill_env() {
   [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   local key
-  for key in WEBUI_SECRET_KEY MACHINES_API_KEY; do
+  for key in WEBUI_SECRET_KEY MACHINES_API_KEY ROUTER_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
@@ -132,9 +151,10 @@ up() {
 
 # Rakazo, in the phases its k3s guide prescribes: foundation, migration, then the app.
 rakazo_up() {
-  local dir=k8s/rakazo ran want complete
+  local dir=k8s/rakazo ran want complete applied
   [[ -f $dir/secrets.env ]] || return 0
-  kubectl apply -k "$dir" -l rakazo.example/phase=foundation
+  applied=$(kubectl apply -k "$dir" -l rakazo.example/phase=foundation)
+  echo "$applied"
   kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=5m
   # The migration Job is immutable: on a new image, replace it once the previous run completed,
   # keeping that run's logs.
@@ -149,8 +169,20 @@ rakazo_up() {
   kubectl apply -k "$dir" -l rakazo.example/phase=migrate
   kubectl -n rakazo wait --for=condition=complete job/rakazo-migrate --timeout=15m
   kubectl apply -k "$dir" -l rakazo.example/phase=app
+  # Pods only read their settings when they start.
+  if grep -qE '(rakazo-config|rakazo-secrets) configured' <<<"$applied"; then
+    kubectl -n rakazo rollout restart deployment -l rakazo.example/phase=app
+  fi
   kubectl -n rakazo rollout status deployment -l rakazo.example/phase=app --timeout=15m
   echo "Rakazo: $(grep '^WEB_ORIGIN=' "$dir/config.env" | cut -d= -f2-)"
+}
+
+login() {
+  kubectl -n "$NS" rollout status deployment/vibe-router --timeout=5m
+  kubectl -n "$NS" exec -it deployment/vibe-router -- mistral-openai-rs login
+  kubectl -n "$NS" rollout restart deployment/vibe-router
+  kubectl -n "$NS" rollout status deployment/vibe-router --timeout=5m
+  kubectl -n "$NS" logs deployment/vibe-router --tail=5
 }
 
 tailscale_serve() {
@@ -170,9 +202,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama-cpp | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | llama-cpp | vibe-router | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama-cpp|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|llama-cpp|vibe-router|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 
@@ -180,6 +212,7 @@ case "${1:-}" in
   install) install ;;
   build) build ;;
   up) up ;;
+  login) login ;;
   tailscale) tailscale_serve ;;
   status) status ;;
   logs) logs "${2:-}" ;;

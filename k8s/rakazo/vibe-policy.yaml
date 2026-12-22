@@ -1,0 +1,24 @@
+# Added to the example's policies (they add up): the API and worker may reach the Vibe router.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rakazo-vibe-router
+  namespace: rakazo
+  labels:
+    rakazo.example/phase: foundation
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [rakazo-api, rakazo-worker]}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: open-webui
+          podSelector:
+            matchLabels:
+              app: vibe-router
+      ports:
+        - port: 8787

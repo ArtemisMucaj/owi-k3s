@@ -1,8 +1,8 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), installs the bundled function, then registers llama.cpp and the per-user
-terminals. Connections are merged, so ones added by hand in the UI are kept.
+from WEBUI_ADMIN_*), installs the bundled function, then registers llama.cpp, the Vibe
+router and the per-user terminals. Connections are merged, so ones added by hand in the UI are kept.
 """
 import os
 import sys
@@ -14,6 +14,7 @@ import install_function  # noqa: E402  (bundled with the image; provides call() 
 
 URL = "http://open-webui"
 LLAMA_URL = "http://llama-cpp.open-webui:8080/v1"
+ROUTER_URL = "http://vibe-router.open-webui:8787/v1"
 TERMINALS = {
     "id": "k3s-terminals",
     "name": "Terminals",
@@ -57,22 +58,24 @@ def sign_in():
     return res["token"]
 
 
-def register_llama(token):
+def register_models(token, name, url, key, connection_type):
     config = call(token, "GET", "/openai/config")
     urls, keys = config["OPENAI_API_BASE_URLS"], config["OPENAI_API_KEYS"]
     configs = config.get("OPENAI_API_CONFIGS") or {}
-    if LLAMA_URL not in urls:
-        urls.append(LLAMA_URL)
-        keys.append("none")
-    index = str(urls.index(LLAMA_URL))
-    configs[index] = {**configs.get(index, {}), "enable": True, "connection_type": "local"}
+    if url not in urls:
+        urls.append(url)
+    position = urls.index(url)
+    keys += [""] * (len(urls) - len(keys))
+    keys[position] = key
+    index = str(position)
+    configs[index] = {**configs.get(index, {}), "enable": True, "connection_type": connection_type}
     call(token, "POST", "/openai/config/update", {
         "ENABLE_OPENAI_API": True,
         "OPENAI_API_BASE_URLS": urls,
         "OPENAI_API_KEYS": keys,
         "OPENAI_API_CONFIGS": configs,
     })
-    print("Registered llama.cpp.")
+    print(f"Registered {name}.")
 
 
 def register_terminals(token):
@@ -87,7 +90,8 @@ def main():
     token = sign_in()
     os.environ.update(OPENWEBUI_URL=URL, OPENWEBUI_API_KEY=token)
     install_function.main()
-    register_llama(token)
+    register_models(token, "llama.cpp", LLAMA_URL, "none", "local")
+    register_models(token, "the Vibe router", ROUTER_URL, os.environ["ROUTER_API_KEY"], "external")
     register_terminals(token)
 
 
