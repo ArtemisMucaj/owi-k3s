@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 K3S_VERSION="${K3S_VERSION:-v1.37.3+k3s1}"
-AI_AGENTS_REF="${AI_AGENTS_REF:-main}"
-AI_AGENTS_IMAGE=ai-agents:local
+OPENAI_ENDPOINT_REF="${OPENAI_ENDPOINT_REF:-main}"
+OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
 NS=open-webui
 ENV_FILE=k8s/.env
 
@@ -14,13 +14,13 @@ usage() {
 Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
-  build              build the ai-agents image and import it into k3s
+  build              build the openai-endpoint image and import it into k3s
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
-  login              sign in to Mistral Vibe, for the models of ai-agents
+  login              sign in to Mistral Vibe, for the models of openai-endpoint
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
   status             show what's running
-  logs <name>        follow logs: open-webui, llama-cpp, ai-agents, terminals, setup, rakazo-api, rakazo-worker
+  logs <name>        follow logs: open-webui, llama-cpp, openai-endpoint, terminals, setup, rakazo-api, rakazo-worker
                      or rakazo-web
 EOF
 }
@@ -57,10 +57,10 @@ install() {
 build() {
   # Pin the exact commit, so that a new one means a rebuild.
   local commit
-  commit=$(commit_of mistral-openai-rs "$AI_AGENTS_REF")
-  echo "ai-agents: $AI_AGENTS_REF ($commit)"
-  docker build -t "$AI_AGENTS_IMAGE" --build-arg AI_AGENTS_COMMIT="$commit" ai-agents/
-  import "$AI_AGENTS_IMAGE" .ai-agents-image-id ai-agents
+  commit=$(commit_of mistral-openai-rs "$OPENAI_ENDPOINT_REF")
+  echo "openai-endpoint: $OPENAI_ENDPOINT_REF ($commit)"
+  docker build -t "$OPENAI_ENDPOINT_IMAGE" --build-arg OPENAI_ENDPOINT_COMMIT="$commit" openai-endpoint/
+  import "$OPENAI_ENDPOINT_IMAGE" .openai-endpoint-image-id openai-endpoint
 }
 
 # commit_of REPO REF: the commit a branch or tag points to, or REF itself.
@@ -115,10 +115,10 @@ ask() {
 
 fill_env() {
   [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
-  # Its name in earlier versions.
-  sed -i 's/^ROUTER_API_KEY=/AI_AGENTS_API_KEY=/' "$ENV_FILE"
+  # Its names in earlier versions.
+  sed -i -E 's/^(ROUTER|AI_AGENTS)_API_KEY=/OPENAI_ENDPOINT_API_KEY=/' "$ENV_FILE"
   local key
-  for key in WEBUI_SECRET_KEY MACHINES_API_KEY AI_AGENTS_API_KEY; do
+  for key in WEBUI_SECRET_KEY MACHINES_API_KEY OPENAI_ENDPOINT_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
@@ -135,8 +135,8 @@ up() {
   fi
   # Jobs can't be changed in place: re-create the setup job so it runs again.
   kubectl -n "$NS" delete job setup --ignore-not-found
-  # Its name in earlier versions. Both would use the same sign-in.
-  kubectl -n "$NS" delete deployment,service vibe-router --ignore-not-found
+  # Its names in earlier versions. Both would use the same sign-in.
+  kubectl -n "$NS" delete deployment,service vibe-router ai-agents --ignore-not-found
   kubectl apply -k k8s
   kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
@@ -150,9 +150,9 @@ up() {
 rakazo_up() {
   local dir=k8s/rakazo ran want complete applied
   [[ -f $dir/secrets.env ]] || return 0
-  # The name of ai-agents in earlier versions.
-  sed -i 's/vibe-router\.open-webui/ai-agents.open-webui/' "$dir/config.env"
-  kubectl -n rakazo delete networkpolicy rakazo-vibe-router --ignore-not-found
+  # The names of openai-endpoint in earlier versions.
+  sed -i -E 's/(vibe-router|ai-agents)\.open-webui/openai-endpoint.open-webui/' "$dir/config.env"
+  kubectl -n rakazo delete networkpolicy rakazo-vibe-router rakazo-ai-agents --ignore-not-found
   applied=$(kubectl apply -k "$dir" -l rakazo.example/phase=foundation)
   echo "$applied"
   kubectl -n rakazo rollout status deployment/rakazo-postgres --timeout=5m
@@ -178,11 +178,11 @@ rakazo_up() {
 }
 
 login() {
-  kubectl -n "$NS" rollout status deployment/ai-agents --timeout=5m
-  kubectl -n "$NS" exec -it deployment/ai-agents -- mistral-openai-rs login
-  kubectl -n "$NS" rollout restart deployment/ai-agents
-  kubectl -n "$NS" rollout status deployment/ai-agents --timeout=5m
-  kubectl -n "$NS" logs deployment/ai-agents --tail=5
+  kubectl -n "$NS" rollout status deployment/openai-endpoint --timeout=5m
+  kubectl -n "$NS" exec -it deployment/openai-endpoint -- mistral-openai-rs login
+  kubectl -n "$NS" rollout restart deployment/openai-endpoint
+  kubectl -n "$NS" rollout status deployment/openai-endpoint --timeout=5m
+  kubectl -n "$NS" logs deployment/openai-endpoint --tail=5
 }
 
 tailscale_serve() {
@@ -202,9 +202,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama-cpp | ai-agents | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | llama-cpp | openai-endpoint | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama-cpp|ai-agents|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|llama-cpp|openai-endpoint|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

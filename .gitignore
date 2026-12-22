@@ -1,5 +1,5 @@
 k8s/.env
 __pycache__/
-.ai-agents-image-id
+.openai-endpoint-image-id
 k8s/rakazo/*.env
 k8s/rakazo/*.log

@@ -1,6 +1,6 @@
 # OpenAI-compatible API over your Mistral Vibe account and your Claude plan.
 #   - Vibe: sign in once with `owi login`. Claude: uses CLAUDE_CODE_OAUTH_TOKEN from k8s/.env.
-#   - Open WebUI and Rakazo: http://ai-agents.open-webui:8787/v1, with AI_AGENTS_API_KEY from k8s/.env
+#   - Open WebUI and Rakazo: http://openai-endpoint.open-webui:8787/v1, with OPENAI_ENDPOINT_API_KEY from k8s/.env
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -17,21 +17,21 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ai-agents
+  name: openai-endpoint
   namespace: open-webui
   labels:
-    app: ai-agents
+    app: openai-endpoint
 spec:
   replicas: 1
   strategy:
     type: Recreate  # one sign-in, used by one agent
   selector:
     matchLabels:
-      app: ai-agents
+      app: openai-endpoint
   template:
     metadata:
       labels:
-        app: ai-agents
+        app: openai-endpoint
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -40,13 +40,13 @@ spec:
         fsGroup: 1000
         seccompProfile: {type: RuntimeDefault}
       containers:
-        - name: ai-agents
-          image: ai-agents:local
+        - name: openai-endpoint
+          image: openai-endpoint:local
           imagePullPolicy: Never
           env:
             - name: API_KEY
               valueFrom:
-                secretKeyRef: {name: open-webui, key: AI_AGENTS_API_KEY}
+                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
             - name: CLAUDE_CODE_OAUTH_TOKEN
               valueFrom:
                 secretKeyRef: {name: open-webui, key: CLAUDE_CODE_OAUTH_TOKEN}
@@ -84,11 +84,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: ai-agents
+  name: openai-endpoint
   namespace: open-webui
 spec:
   selector:
-    app: ai-agents
+    app: openai-endpoint
   ports:
     - name: http
       port: 8787

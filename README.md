@@ -6,7 +6,7 @@ Open WebUI on k3s, with your llama.cpp models on the GPU and a personal terminal
 
 ```sh
 sudo ./owi install          # NVIDIA Container Toolkit + k3s
-./owi build                 # ai-agents image, imported into k3s
+./owi build                 # openai-endpoint image, imported into k3s
 ./owi up
 ./owi tailscale             # optional: https://<machine>.<tailnet>.ts.net:8443
 ```
@@ -17,16 +17,16 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 
 ## Mistral Vibe and Claude
 
-`ai-agents` serves the models of both accounts, to Open WebUI and Rakazo:
+`openai-endpoint` serves the models of both accounts, to Open WebUI and Rakazo:
 
 - **Vibe**: `./owi login` signs in to Mistral, by opening a link in any browser.
 - **Claude**: uses the token from `claude setup-token` that `./owi up` asks for. The models are `claude-opus`, `claude-sonnet` and `claude-haiku`.
 
 To add them to Rakazo:
 
-1. Get the key: `grep AI_AGENTS_API_KEY k8s/.env | cut -d= -f2-`
+1. Get the key: `grep OPENAI_ENDPOINT_API_KEY k8s/.env | cut -d= -f2-`
 2. Open **Settings → Models → Add provider → OpenAI-compatible**.
-3. Paste the URL `http://ai-agents.open-webui:8787/v1`, then the key under **API key**.
+3. Paste the URL `http://openai-endpoint.open-webui:8787/v1`, then the key under **API key**.
 4. Under **Model**, tap the name of the model to use by default. The switches only enable models, and **Save** stays grey until one is chosen.
 5. Tap **Save**.
 

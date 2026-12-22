@@ -8,7 +8,7 @@ resources:
   - gpu.yaml
   - open-webui.yaml
   - llama-cpp.yaml
-  - ai-agents.yaml
+  - openai-endpoint.yaml
   - terminals.yaml
   - setup-job.yaml
 

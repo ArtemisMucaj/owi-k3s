@@ -1,5 +1,5 @@
 # Runs after each `owi up` (which re-creates it): sets up Open WebUI and registers
-# llama.cpp, ai-agents and the per-user terminals.
+# llama.cpp, openai-endpoint and the per-user terminals.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -28,9 +28,9 @@ spec:
             - name: MACHINES_API_KEY
               valueFrom:
                 secretKeyRef: {name: open-webui, key: MACHINES_API_KEY}
-            - name: AI_AGENTS_API_KEY
+            - name: OPENAI_ENDPOINT_API_KEY
               valueFrom:
-                secretKeyRef: {name: open-webui, key: AI_AGENTS_API_KEY}
+                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
       volumes:

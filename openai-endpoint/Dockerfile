@@ -7,10 +7,10 @@ RUN mkdir /out/vibe \
  && curl -fsSL "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-linux-$(uname -m)-3.2.7.tar.gz" \
     | tar -xz --no-same-owner -C /out/vibe
 # A commit of mistral-openai-rs (`owi build` passes the exact one).
-ARG AI_AGENTS_COMMIT
-RUN test -n "${AI_AGENTS_COMMIT}" \
+ARG OPENAI_ENDPOINT_COMMIT
+RUN test -n "${OPENAI_ENDPOINT_COMMIT}" \
  && cargo install --locked --root /out \
-    --git https://github.com/ArtemisMucaj/mistral-openai-rs --rev "${AI_AGENTS_COMMIT}"
+    --git https://github.com/ArtemisMucaj/mistral-openai-rs --rev "${OPENAI_ENDPOINT_COMMIT}"
 
 FROM debian:trixie-slim
 RUN apt-get update -q && apt-get install -y -q --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*

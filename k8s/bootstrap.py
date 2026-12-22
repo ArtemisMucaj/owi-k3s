@@ -1,7 +1,7 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), then registers llama.cpp, ai-agents and the per-user terminals.
+from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint and the per-user terminals.
 Standard library only. Connections are merged, so ones added by hand in the UI are kept.
 """
 import json
@@ -13,7 +13,7 @@ import urllib.request
 
 URL = "http://open-webui"
 LLAMA_URL = "http://llama-cpp.open-webui:8080/v1"
-AI_AGENTS_URL = "http://ai-agents.open-webui:8787/v1"
+OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
 TERMINALS = {
     "id": "k3s-terminals",
     "name": "Terminals",
@@ -73,7 +73,7 @@ def sign_in():
 
 
 def rename_connection(token, old, new):
-    """Earlier versions of owi had another address for ai-agents. Its settings are kept."""
+    """Earlier versions of owi had another address for openai-endpoint. Its settings are kept."""
     config = call(token, "GET", "/openai/config")
     urls = config["OPENAI_API_BASE_URLS"]
     if old not in urls or new in urls:
@@ -111,7 +111,7 @@ def register_terminals(token):
 
 
 def remove_claude_function(token):
-    """Earlier versions of owi installed a function for Claude. ai-agents replaces it."""
+    """Earlier versions of owi installed a function for Claude. openai-endpoint replaces it."""
     path = "/api/v1/functions/id/subscription"
     if request(token, "GET", path)[0] == 200:
         call(token, "DELETE", path + "/delete")
@@ -122,8 +122,9 @@ def main():
     wait_ready()
     token = sign_in()
     register_models(token, "llama.cpp", LLAMA_URL, "none", "local")
-    rename_connection(token, "http://vibe-router.open-webui:8787/v1", AI_AGENTS_URL)
-    register_models(token, "ai-agents", AI_AGENTS_URL, os.environ["AI_AGENTS_API_KEY"], "external")
+    for old in ("vibe-router", "ai-agents"):
+        rename_connection(token, f"http://{old}.open-webui:8787/v1", OPENAI_ENDPOINT_URL)
+    register_models(token, "openai-endpoint", OPENAI_ENDPOINT_URL, os.environ["OPENAI_ENDPOINT_API_KEY"], "external")
     remove_claude_function(token)
     register_terminals(token)
 
