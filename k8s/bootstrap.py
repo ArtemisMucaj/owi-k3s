@@ -25,8 +25,16 @@ TERMINALS = {
     "key": os.environ["MACHINES_API_KEY"],
     "auth_type": "bearer",
     "server_type": "orchestrator",
-    # Every user may use it; the orchestrator gives each one their own machine.
+    # Every user may use it. Write access would let them manage the templates; admins always can.
     "config": {"access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
+}
+
+# What users pick in a chat: the orchestrator itself is never listed, only its templates.
+TERMINAL_TEMPLATE = {
+    "id": "5b0f3c52-6d0e-4c0b-9a57-2f6f1f0f7a11",
+    "connection_id": TERMINALS["id"],
+    # One machine per user. Without a scope, all users would share a single one.
+    "data": {"name": "Terminal", "scope": "user"},
 }
 
 
@@ -47,7 +55,7 @@ def request(token, method, path, body=None):
 
 def call(token, method, path, body=None):
     status, res = request(token, method, path, body)
-    if status != 200:
+    if status not in (200, 201):
         sys.exit(f"{method} {path} failed ({status}): {res}")
     return res
 
@@ -112,8 +120,27 @@ def register_voice(token):
 def register_terminals(token):
     current = call(token, "GET", "/api/v1/configs/machines")["MACHINE_CONNECTIONS"] or []
     others = [c for c in current if c.get("id") != TERMINALS["id"]]
-    call(token, "POST", "/api/v1/configs/machines", {"MACHINE_CONNECTIONS": others + [TERMINALS]})
+    # Keep the options set in the UI, except who has access.
+    old = next((c for c in current if c.get("id") == TERMINALS["id"]), {})
+    config = {**(old.get("config") or {}), **TERMINALS["config"]}
+    connection = {**old, **TERMINALS, "config": config}
+    call(token, "POST", "/api/v1/configs/machines", {"MACHINE_CONNECTIONS": others + [connection]})
     print("Registered the terminals.")
+
+
+def create_terminal_template(token):
+    """A terminal for every user to pick, unless the orchestrator already has a template."""
+    prefix = f"template:{TERMINALS['id']}:"
+    if any(m["id"].startswith(prefix) for m in call(token, "GET", "/api/v1/machines/")):
+        return
+    machine = call(token, "POST", "/api/v1/machines/templates", TERMINAL_TEMPLATE)["machine_id"]
+    # Only its creator can use a new template until it is shared.
+    path = f"/api/v1/machines/templates/{machine}"
+    status, res = request(token, "POST", path + "/access", TERMINALS["config"])
+    if status != 200:
+        call(token, "DELETE", path)  # so that the next run tries again
+        sys.exit(f"Sharing the terminal failed ({status}): {res}")
+    print("Created the shared terminal.")
 
 
 def remove_claude_function(token):
@@ -132,6 +159,7 @@ def main():
     remove_claude_function(token)
     register_voice(token)
     register_terminals(token)
+    create_terminal_template(token)
 
 
 if __name__ == "__main__":
