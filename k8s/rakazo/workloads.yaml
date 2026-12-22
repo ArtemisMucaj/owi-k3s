@@ -24,7 +24,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: api
-          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
+          image: ghcr.io/elie222/rakazo/app@sha256:9a12299a900ce8ea9cd6460a2a963c90be9b9fc0c77b3f7e68ff0373f2985b22
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -87,6 +87,15 @@ spec:
               port: 3100
             timeoutSeconds: 3
             periodSeconds: 5
+          # Same timings as the Compose health check, so a slow start or busy spell is no restart.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3100
+            initialDelaySeconds: 120
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 20
           volumeMounts:
             - name: data
               mountPath: /data
@@ -136,7 +145,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: worker
-          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
+          image: ghcr.io/elie222/rakazo/app@sha256:9a12299a900ce8ea9cd6460a2a963c90be9b9fc0c77b3f7e68ff0373f2985b22
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -179,6 +188,7 @@ spec:
           command:
             - node
             - --enable-source-maps
+            - --max-semi-space-size=64
             - dist/index.js
           workingDir: /app/apps/worker
           volumeMounts:
@@ -223,7 +233,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: web
-          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
+          image: ghcr.io/elie222/rakazo/app@sha256:9a12299a900ce8ea9cd6460a2a963c90be9b9fc0c77b3f7e68ff0373f2985b22
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -269,6 +279,15 @@ spec:
             tcpSocket:
               port: 5173
             periodSeconds: 5
+          # Same timings as the Compose health check, so a slow start or busy spell is no restart.
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5173
+            initialDelaySeconds: 120
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 20
       volumes:
         - name: web-assets
           persistentVolumeClaim:
