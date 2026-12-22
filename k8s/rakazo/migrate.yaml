@@ -17,7 +17,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: migrate
-          image: ghcr.io/elie222/rakazo/app@sha256:252f03f5e4cabf6bffb8ff21a130f507f8cacb179028f5d76723a6ec5a3626f9
+          image: ghcr.io/elie222/rakazo/app@sha256:9a12299a900ce8ea9cd6460a2a963c90be9b9fc0c77b3f7e68ff0373f2985b22
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
