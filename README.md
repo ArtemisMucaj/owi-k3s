@@ -15,9 +15,12 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 
 [Rakazo](https://github.com/elie222/rakazo) can run alongside it: fill in `k8s/rakazo/*.env` (see the `.example` files) and `./owi up` deploys it as Rakazo's own k3s guide describes, computers included.
 
-## Mistral Vibe
+## Mistral Vibe and Claude
 
-`./owi login` signs in to Mistral, by opening a link in any browser. Your account's models then appear in Open WebUI.
+The Vibe router serves the models of both accounts, to Open WebUI and Rakazo:
+
+- **Vibe**: `./owi login` signs in to Mistral, by opening a link in any browser.
+- **Claude**: uses the token from `claude setup-token` that `./owi up` asks for. The models are `claude-opus`, `claude-sonnet` and `claude-haiku`. Open WebUI also lists Claude through its own function.
 
 To add them to Rakazo:
 
