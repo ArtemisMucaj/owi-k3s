@@ -48,6 +48,11 @@ spec:
             # claude-haiku works too, but is slower.
             - --model_name=mistral-5-0-nano
             - --no_enable_live_transcription
+            # After you stop, wait 0.4 s before replying, or 1.5 s if the sentence sounds
+            # unfinished. Less is faster, but cuts you off when you pause.
+            - --speculative_reopen_ms=400
+            - --smart_turn_max_wait_ms=1500
+            - --smart_turn_threshold=0.7
             # Speak each sentence as soon as it's written.
             - --stream_batch_sentences=1
           env:

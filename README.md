@@ -52,7 +52,8 @@ In a realtime call you talk freely and can interrupt. [speech-to-speech](https:/
 
 - It needs the Vibe sign-in: `./owi login`.
 - In the Conduit app, set **Calls** to **Realtime** in the voice settings.
-- Expect 2 to 3 seconds before a reply, and about 5 plus the model's own time for a real question.
+- Expect about 2 seconds before a reply, and 5 to 6 for a real question.
+- Models that think first are much slower. For `mistral-medium-latest`, set **Reasoning Effort** to `none` in the chat's controls.
 - One call at a time.
 - To change the small model, edit `--model_name` in `k8s/speech-to-speech.yaml`.
 
