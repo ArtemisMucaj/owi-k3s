@@ -6,7 +6,7 @@ Open WebUI on k3s, with your llama.cpp models on the GPU and a personal terminal
 
 ```sh
 sudo ./owi install          # NVIDIA Container Toolkit + k3s
-./owi build                 # openai-endpoint and speech-to-speech images, imported into k3s
+./owi build                 # openai-endpoint, speech-to-speech and parakeet images, imported into k3s
 ./owi up
 ./owi tailscale             # optional: https://<machine>.<tailnet>.ts.net:8443
 ```
@@ -34,7 +34,10 @@ It can sit next to other OpenAI-compatible connections.
 
 ## Voice
 
-Open WebUI listens and speaks with a local model, LFM3-Omni-2B, in calls and for reading answers aloud. The model you chat with still writes the answers. Download it once, into the models folder set in `k8s/llama.yaml`:
+Two local models handle speech, in calls, for dictation and for reading answers aloud. The model you chat with still writes the answers.
+
+- **Parakeet Ultra** listens, on the CPU. It comes with `./owi build`, knows 25 European languages and hears which one you speak. It uses about 1.5 GB of memory.
+- **LFM3-Omni-2B** speaks, on the GPU. Download it once, into the models folder set in `k8s/llama.yaml`:
 
 ```sh
 hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2B-Q8_0.gguf \
@@ -44,7 +47,7 @@ hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2
 - The microphone only works over HTTPS, so use the Tailscale address.
 - For a male voice, set the voice to `male` in **Admin Panel → Settings → Audio**.
 - Chat with a Claude or Vibe model during calls. Only one local model fits on the GPU at a time.
-- Numbers and some words can come out wrong in French.
+- The voice can get numbers and some words wrong in French.
 
 ### Realtime calls
 

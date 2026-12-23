@@ -16,6 +16,8 @@ URL = "http://open-webui"
 LLAMA_URL = "http://llama.open-webui:8080/v1"
 OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
 SPEECH_TO_SPEECH_URL = "http://speech-to-speech.open-webui:8765/v1"
+PARAKEET_URL = "http://parakeet.open-webui:8080/v1"
+LISTENING_MODEL = "parakeet-ultra"
 VOICE_MODEL = "lfm3-omni-2b"
 VOICE = "female"
 # Open WebUI's own instructions, shorter and stricter: with those, small models often answer by themselves.
@@ -108,17 +110,22 @@ def register_models(token, name, url, key, connection_type):
 
 
 def register_voice(token):
-    """Listen and speak with the local model, unless another engine was chosen in the UI."""
+    """Listen with parakeet and speak with llama, unless another engine was chosen in the UI."""
     config = call(token, "GET", "/api/v1/audio/config")
-    local = {"ENGINE": "openai", "OPENAI_API_BASE_URL": LLAMA_URL, "OPENAI_API_KEY": "none", "MODEL": VOICE_MODEL}
+    local = {"ENGINE": "openai", "OPENAI_API_KEY": "none"}
+    listen = {**local, "OPENAI_API_BASE_URL": PARAKEET_URL, "MODEL": LISTENING_MODEL}
+    speak = {**local, "OPENAI_API_BASE_URL": LLAMA_URL, "MODEL": VOICE_MODEL, "VOICE": VOICE}
+    stt, tts = config["stt"], config["tts"]
     # An empty engine is Open WebUI's default: Whisper on the CPU to listen, the browser's voice to speak.
-    changed = False
-    for part, settings in (("stt", local), ("tts", {**local, "VOICE": VOICE})):
-        if not config[part]["ENGINE"]:
-            config[part].update(settings)
-            changed = True
-    if changed:
-        call(token, "POST", "/api/v1/audio/config/update", {"stt": config["stt"], "tts": config["tts"]})
+    # Before parakeet, llama listened too.
+    new_stt = not stt["ENGINE"] or (stt["OPENAI_API_BASE_URL"], stt["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
+    new_tts = not tts["ENGINE"]
+    if new_stt:
+        stt.update(listen)
+    if new_tts:
+        tts.update(speak)
+    if new_stt or new_tts:
+        call(token, "POST", "/api/v1/audio/config/update", {"stt": stt, "tts": tts})
         print("Registered the voice.")
 
 
@@ -135,7 +142,7 @@ def register_calls(token):
         "OPENAI_API_KEY": "none",  # Open WebUI wants one; speech-to-speech ignores it.
         "MODEL": "speech-to-speech",  # Only a label: speech-to-speech.yaml sets the models.
         "VOICE": VOICE,
-        "TRANSCRIPTION_MODEL": VOICE_MODEL,
+        "TRANSCRIPTION_MODEL": LISTENING_MODEL,
         "REALTIME_CALL_PROMPT_TEMPLATE": CALL_PROMPT,
     }
     call(token, "POST", "/api/v1/audio/config/update", {
