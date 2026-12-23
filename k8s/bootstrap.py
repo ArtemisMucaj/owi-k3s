@@ -1,8 +1,8 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint, the voice, realtime calls and
-the per-user terminals.
+from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint, the voice, realtime calls,
+pictures and the per-user terminals.
 Standard library only. Connections are merged, so ones added by hand in the UI are kept.
 """
 import json
@@ -20,6 +20,20 @@ PARAKEET_URL = "http://parakeet.open-webui:8080/v1"
 LISTENING_MODEL = "parakeet-ultra"
 VOICE_MODEL = "neutts-mini-1"
 VOICE = "male"
+IMAGES = {
+    "id": "images",
+    "name": "Pictures",
+    "type": "openai",
+    "url": "http://images.open-webui:8080/v1",
+    "key": "none",
+    "config": {
+        "auth_type": "none",
+        "model_ids": ["flux-3-image-klein"],  # Only a label: images.yaml sets the model.
+        "size": "1024x1024",
+        # Every user may draw.
+        "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}],
+    },
+}
 # Open WebUI's own instructions, shorter and stricter: with those, small models often answer by themselves.
 CALL_PROMPT = """You are the assistant in this chat, speaking with the user. Speak naturally and briefly, in the user's language.
 generate_chat_completion connects your voice to the reasoning, history and tools of this chat. You are one assistant: say "I", and never mention another model or a handoff unless asked.
@@ -159,6 +173,17 @@ def register_calls(token):
     print("Registered realtime calls.")
 
 
+def register_images(token):
+    """Draw and edit pictures on the GPU, unless an image connection was set up in the UI."""
+    config = call(token, "GET", "/api/v1/images/config")
+    if config["IMAGE_CONNECTIONS"]:
+        return
+    call(token, "POST", "/api/v1/images/config/update", {
+        **config, "ENABLE_IMAGE_GENERATION": True, "ENABLE_IMAGE_EDIT": True, "IMAGE_CONNECTIONS": [IMAGES],
+    })
+    print("Registered pictures.")
+
+
 def register_terminals(token):
     current = call(token, "GET", "/api/v1/configs/machines")["MACHINE_CONNECTIONS"] or []
     others = [c for c in current if c.get("id") != TERMINALS["id"]]
@@ -201,6 +226,7 @@ def main():
     remove_claude_function(token)
     register_voice(token)
     register_calls(token)
+    register_images(token)
     register_terminals(token)
     create_terminal_template(token)
 
