@@ -47,6 +47,7 @@ hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2
 - The microphone only works over HTTPS, so use the Tailscale address.
 - For a male voice, set the voice to `male` in **Admin Panel → Settings → Audio**.
 - Chat with a Claude or Vibe model during calls. Only one local model fits on the GPU at a time.
+- It speaks French and English, and picks the language of each sentence from its words.
 - The voice can get numbers and some words wrong in French.
 
 ### Realtime calls

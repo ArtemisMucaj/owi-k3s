@@ -1,12 +1,17 @@
-"""Speech to text with Parakeet, behind OpenAI's /v1/audio/transcriptions. It hears the language by itself."""
+"""Speech for owi, behind OpenAI's audio API: Parakeet listens here, and llama speaks, told here in which language."""
 import io
 import os
 import threading
 
 import av
+import httpx
 import numpy as np
 import transcribe_cpp
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
+
+from language import detect
 
 SAMPLE_RATE = 16000
 # Long recordings are split, because memory use grows with the length.
@@ -17,7 +22,9 @@ model = transcribe_cpp.Model(os.environ["MODEL_PATH"], backend="cpu")
 session = model.session(n_threads=int(os.environ.get("THREADS", "4")))
 session.run(np.zeros(SAMPLE_RATE, dtype=np.float32))
 one_at_a_time = threading.Lock()
+llama = httpx.AsyncClient(base_url=os.environ["LLAMA_URL"], timeout=300)
 app = FastAPI()
+app.state.language = "en"
 
 
 def decode(data):
@@ -56,3 +63,20 @@ def transcribe(file: UploadFile):
     with one_at_a_time:
         texts = [session.run(part).text.strip() for part in parts]
     return {"text": " ".join(text for text in texts if text)}
+
+
+@app.post("/v1/audio/speech")
+async def speak(request: Request):
+    """Without a language, the voice reads everything as American English."""
+    body = await request.json()
+    if not body.get("lang"):
+        app.state.language = detect(str(body.get("input", "")), app.state.language)
+        body["lang"] = app.state.language
+    try:
+        answer = await llama.send(llama.build_request("POST", "/audio/speech", json=body), stream=True)
+    except httpx.TransportError:
+        raise HTTPException(502, "llama does not answer.")
+    return StreamingResponse(
+        answer.aiter_raw(), answer.status_code, media_type=answer.headers.get("content-type"),
+        background=BackgroundTask(answer.aclose),
+    )

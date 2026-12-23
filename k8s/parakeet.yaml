@@ -1,4 +1,5 @@
-# Speech to text with Parakeet, on the CPU: what you say in calls and when dictating.
+# Speech, in calls, for dictation and for reading aloud. Parakeet listens here, on the CPU.
+# llama speaks: requests to it pass through here, to add the language.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,6 +28,7 @@ spec:
           imagePullPolicy: Never
           env:
             - {name: THREADS, value: "4"}  # one per CPU core
+            - {name: LLAMA_URL, value: "http://llama:8080/v1"}
           ports:
             - name: http
               containerPort: 8080

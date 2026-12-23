@@ -110,20 +110,21 @@ def register_models(token, name, url, key, connection_type):
 
 
 def register_voice(token):
-    """Listen with parakeet and speak with llama, unless another engine was chosen in the UI."""
+    """Listen and speak through parakeet, unless another engine was chosen in the UI."""
     config = call(token, "GET", "/api/v1/audio/config")
     local = {"ENGINE": "openai", "OPENAI_API_KEY": "none"}
     listen = {**local, "OPENAI_API_BASE_URL": PARAKEET_URL, "MODEL": LISTENING_MODEL}
-    speak = {**local, "OPENAI_API_BASE_URL": LLAMA_URL, "MODEL": VOICE_MODEL, "VOICE": VOICE}
+    speak = {**local, "OPENAI_API_BASE_URL": PARAKEET_URL, "MODEL": VOICE_MODEL, "VOICE": VOICE}
     stt, tts = config["stt"], config["tts"]
     # An empty engine is Open WebUI's default: Whisper on the CPU to listen, the browser's voice to speak.
-    # Before parakeet, llama listened too.
+    # Before parakeet, both went to llama.
     new_stt = not stt["ENGINE"] or (stt["OPENAI_API_BASE_URL"], stt["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
-    new_tts = not tts["ENGINE"]
+    old_tts = (tts["OPENAI_API_BASE_URL"], tts["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
+    new_tts = not tts["ENGINE"] or old_tts
     if new_stt:
         stt.update(listen)
     if new_tts:
-        tts.update(speak)
+        tts.update({**speak, "VOICE": tts["VOICE"]} if old_tts else speak)
     if new_stt or new_tts:
         call(token, "POST", "/api/v1/audio/config/update", {"stt": stt, "tts": tts})
         print("Registered the voice.")
