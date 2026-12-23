@@ -65,8 +65,22 @@ build() {
   import "$OPENAI_ENDPOINT_IMAGE" .openai-endpoint-image-id openai-endpoint
   docker build -t "$SPEECH_TO_SPEECH_IMAGE" speech-to-speech/
   import "$SPEECH_TO_SPEECH_IMAGE" .speech-to-speech-image-id speech-to-speech
+  download_speech_models
   docker build -t "$PARAKEET_IMAGE" parakeet/
   import "$PARAKEET_IMAGE" .parakeet-image-id parakeet
+}
+
+# The exact versions, so that a build always gives the same speech.
+download_speech_models() {
+  hf download handy-computer/parakeet-ultra-gguf parakeet-ultra-Q8_0.gguf \
+    --revision a1539be1b849ea7463b88343e5277b373d0c4ea9 --local-dir parakeet/models/parakeet-ultra \
+    || die "Could not download Parakeet. It needs the hf command."
+  hf download neuphonic/neutts-mini-1 \
+    config.json LICENSE THIRD_PARTY_NOTICES.md neutts-backbone-q8_0.gguf neutts-decoder-q8_0.gguf \
+    --revision 0d00c58515ae2063ef41a9781a64005a0bab6ed0 --local-dir parakeet/models/neutts-mini-1 \
+    || die "Could not download NeuTTS. It needs a Hugging Face account:
+  1. Accept its terms: https://huggingface.co/neuphonic/neutts-mini-1
+  2. Sign in with a read token: hf auth login"
 }
 
 # commit_of REPO REF: the commit a branch or tag points to, or REF itself.

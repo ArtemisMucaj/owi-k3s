@@ -34,21 +34,21 @@ It can sit next to other OpenAI-compatible connections.
 
 ## Voice
 
-Two local models handle speech, in calls, for dictation and for reading answers aloud. The model you chat with still writes the answers.
+Two local models handle speech, in calls, for dictation and for reading answers aloud. Both run on the CPU, so the GPU stays free. The model you chat with still writes the answers.
 
-- **Parakeet Ultra** listens, on the CPU. It comes with `./owi build`, knows 25 European languages and hears which one you speak. It uses about 1.5 GB of memory.
-- **LFM3-Omni-2B** speaks, on the GPU. Download it once, into the models folder set in `k8s/llama.yaml`:
+- **Parakeet Ultra** listens. It knows 25 European languages and hears which one you speak. It uses about 1.5 GB of memory.
+- **NeuTTS Mini 1** speaks. It is free for personal use, and for companies with less than $1 million in yearly revenue.
 
-```sh
-hf download LiquidAI/LFM3-Omni-2B-GGUF LFM3-Omni-2B-Q8_0.gguf mmproj-LFM3-Omni-2B-Q8_0.gguf \
-  --local-dir <models folder>/LiquidAI/LFM3-Omni-2B-GGUF
-```
+`./owi build` downloads both, with the `hf` command. NeuTTS needs a Hugging Face account, so before the first build:
+
+1. Accept the terms on [its page](https://huggingface.co/neuphonic/neutts-mini-1).
+2. Run `hf auth login` with a read token.
+
+Good to know:
 
 - The microphone only works over HTTPS, so use the Tailscale address.
 - For a male voice, set the voice to `male` in **Admin Panel → Settings → Audio**.
-- Chat with a Claude or Vibe model during calls. Only one local model fits on the GPU at a time.
-- It speaks French and English, and picks the language of each sentence from its words.
-- The voice can get numbers and some words wrong in French.
+- It speaks French and English, and picks the language of each sentence from its words. Each language has its own voice.
 
 ### Realtime calls
 

@@ -18,7 +18,8 @@ OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
 SPEECH_TO_SPEECH_URL = "http://speech-to-speech.open-webui:8765/v1"
 PARAKEET_URL = "http://parakeet.open-webui:8080/v1"
 LISTENING_MODEL = "parakeet-ultra"
-VOICE_MODEL = "lfm3-omni-2b"
+VOICE_MODEL = "neutts-mini-1"
+OLD_VOICE_MODEL = "lfm3-omni-2b"  # llama spoke with it, and first also listened
 VOICE = "female"
 # Open WebUI's own instructions, shorter and stricter: with those, small models often answer by themselves.
 CALL_PROMPT = """You are the assistant in this chat, speaking with the user. Speak naturally and briefly, in the user's language.
@@ -125,9 +126,8 @@ def register_voice(token):
     speak = {**local, "OPENAI_API_BASE_URL": PARAKEET_URL, "MODEL": VOICE_MODEL, "VOICE": VOICE}
     stt, tts = config["stt"], config["tts"]
     # An empty engine is Open WebUI's default: Whisper on the CPU to listen, the browser's voice to speak.
-    # Before parakeet, both went to llama.
-    new_stt = not stt["ENGINE"] or (stt["OPENAI_API_BASE_URL"], stt["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
-    old_tts = (tts["OPENAI_API_BASE_URL"], tts["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
+    new_stt = not stt["ENGINE"] or stt["MODEL"] == OLD_VOICE_MODEL
+    old_tts = tts["MODEL"] == OLD_VOICE_MODEL
     new_tts = not tts["ENGINE"] or old_tts
     if new_stt:
         stt.update(listen)

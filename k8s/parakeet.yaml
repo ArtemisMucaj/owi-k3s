@@ -1,5 +1,5 @@
-# Speech, in calls, for dictation and for reading aloud. Parakeet listens here, on the CPU.
-# llama speaks: requests to it pass through here, to add the language.
+# Speech, in calls, for dictation and for reading aloud. Parakeet listens and NeuTTS speaks,
+# both on the CPU.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,7 +28,6 @@ spec:
           imagePullPolicy: Never
           env:
             - {name: THREADS, value: "4"}  # one per CPU core
-            - {name: LLAMA_URL, value: "http://llama:8080/v1"}
           ports:
             - name: http
               containerPort: 8080
@@ -39,7 +38,7 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-          # It only listens once the model is loaded.
+          # It only listens once the models are loaded.
           startupProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 2
