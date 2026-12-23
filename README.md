@@ -47,7 +47,7 @@ Two local models handle speech, in calls, for dictation and for reading answers 
 Good to know:
 
 - The microphone only works over HTTPS, so use the Tailscale address.
-- For a male voice, set the voice to `male` in **Admin Panel → Settings → Audio**.
+- For a female voice, set the voice to `female` in **Admin Panel → Settings → Audio**.
 - It speaks French and English, and picks the language of each sentence from its words. Each language has its own voice.
 
 ### Realtime calls

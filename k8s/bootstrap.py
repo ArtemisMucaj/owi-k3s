@@ -19,7 +19,7 @@ SPEECH_TO_SPEECH_URL = "http://speech-to-speech.open-webui:8765/v1"
 PARAKEET_URL = "http://parakeet.open-webui:8080/v1"
 LISTENING_MODEL = "parakeet-ultra"
 VOICE_MODEL = "neutts-mini-1"
-VOICE = "female"
+VOICE = "male"
 # Open WebUI's own instructions, shorter and stricter: with those, small models often answer by themselves.
 CALL_PROMPT = """You are the assistant in this chat, speaking with the user. Speak naturally and briefly, in the user's language.
 generate_chat_completion connects your voice to the reasoning, history and tools of this chat. You are one assistant: say "I", and never mention another model or a handoff unless asked.

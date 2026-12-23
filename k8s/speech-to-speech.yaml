@@ -42,7 +42,7 @@ spec:
             - --openai_tts_base_url=http://parakeet:8080/v1
             - --openai_tts_api_key=none
             - --openai_tts_model=neutts-mini-1
-            - --openai_tts_voice=female
+            - --openai_tts_voice=male
             - --llm_backend=chat-completions
             - --responses_api_base_url=http://openai-endpoint:8787/v1
             # claude-haiku works too, but is slower.
