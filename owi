@@ -8,6 +8,7 @@ OPENAI_ENDPOINT_REF="${OPENAI_ENDPOINT_REF:-main}"
 OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
 SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
+IMAGES_IMAGE=images:local
 IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
 NS=open-webui
 ENV_FILE=k8s/.env
@@ -17,7 +18,7 @@ usage() {
 Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
-  build              build the openai-endpoint, speech-to-speech and parakeet images and import them into k3s,
+  build              build the openai-endpoint, speech-to-speech, parakeet and picture images and import them into k3s,
                      and download the models for pictures
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
@@ -70,6 +71,8 @@ build() {
   download_speech_models
   docker build -t "$PARAKEET_IMAGE" parakeet/
   import "$PARAKEET_IMAGE" .parakeet-image-id parakeet
+  docker build -t "$IMAGES_IMAGE" images/
+  import "$IMAGES_IMAGE" .images-image-id images
   download_image_models
 }
 

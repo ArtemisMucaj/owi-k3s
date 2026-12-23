@@ -6,7 +6,7 @@ Open WebUI on k3s, with your llama.cpp models on the GPU and a personal terminal
 
 ```sh
 sudo ./owi install          # NVIDIA Container Toolkit + k3s
-./owi build                 # openai-endpoint, speech-to-speech and parakeet images, and the picture models
+./owi build                 # openai-endpoint, speech-to-speech, parakeet and picture images, and the picture models
 ./owi up
 ./owi tailscale             # optional: https://<machine>.<tailnet>.ts.net:8443
 ```

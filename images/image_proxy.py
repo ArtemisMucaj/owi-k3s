@@ -1,24 +1,34 @@
-"""The proxy in front of the image server: it frees the GPU before each picture.
+"""The proxy in front of the image server: it frees the GPU before each picture, and after it.
 
 A chat model and the image model don't fit together: neither on the GPU nor in RAM. So this waits
-for the chat model to finish its answer, has llama.cpp unload it, then passes the request on.
+for the chat model to finish its answer, has llama.cpp unload it, starts the image server, passes
+the request on, then stops the image server: idle, it would still hold 680 MB of the GPU.
 llama.cpp loads the model again by itself at the next message.
 Standard library only.
 """
 import json
+import signal
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote
 
 LLAMA_URL = "http://llama.open-webui:8080"
 IMAGES_URL = "http://127.0.0.1:8368"
 PORT = 8080
+MODELS = {"data": [{"id": "sd-cpp-local", "object": "model", "owned_by": "local"}]}
 # Open WebUI gives up after 300 seconds, and a picture takes about 100.
 WAIT_FOR_CHAT = 150
 DRAWING_TIMEOUT = 300
+START_TIMEOUT = 60
+STOP_TIMEOUT = 30
+# Its arguments are those of this script (see images.yaml).
+IMAGE_SERVER = ["/sd-server", *sys.argv[1:]]
 
 one_picture = threading.Lock()
 
@@ -76,21 +86,55 @@ def free_gpu():
             time.sleep(1)
 
 
+def image_server_answers():
+    try:
+        with urllib.request.urlopen(IMAGES_URL + "/v1/models", timeout=5):
+            return True
+    except OSError:
+        return False
+
+
+@contextmanager
+def image_server():
+    """Runs the image server for the time of a picture."""
+    server = subprocess.Popen(IMAGE_SERVER)
+    try:
+        deadline = time.monotonic() + START_TIMEOUT
+        while not image_server_answers():
+            if server.poll() is not None:
+                raise OSError(f"the image server stopped with status {server.returncode}")
+            if time.monotonic() > deadline:
+                raise OSError("the image server did not start in time")
+            time.sleep(0.3)
+        yield
+    finally:
+        server.terminate()
+        try:
+            server.wait(STOP_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.pass_on(None)
+        # Answered here: the image server is off between pictures.
+        if self.path == "/v1/models":
+            self.answer(200, json.dumps(MODELS).encode(), "application/json")
+        else:
+            self.fail(404, "Not found.")
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with one_picture:
             try:
                 free_gpu()
+                with image_server():
+                    self.pass_on(body)
             except GpuBusy:
                 self.fail(503, "The GPU is busy with a chat. Try again in a moment.")
             except OSError as error:
-                self.fail(502, f"Could not free the GPU: {error}")
-            else:
-                self.pass_on(body)
+                self.fail(502, f"Could not get the GPU ready: {error}")
 
     def pass_on(self, body):
         request = urllib.request.Request(
@@ -123,4 +167,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     ThreadingHTTPServer(("", PORT), Handler).serve_forever()
