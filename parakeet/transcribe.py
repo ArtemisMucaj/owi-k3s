@@ -14,7 +14,7 @@ PAUSE = SAMPLE_RATE // 5
 SHORTEST = SAMPLE_RATE // 10
 
 
-class Listener:
+class Transcriber:
     def __init__(self, model_path, threads):
         self.model = transcribe_cpp.Model(model_path, backend="cpu")
         self.session = self.model.session(n_threads=threads)

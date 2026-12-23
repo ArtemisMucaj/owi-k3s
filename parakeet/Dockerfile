@@ -5,8 +5,8 @@ RUN apt-get update -q && apt-get install -y -q --no-install-recommends libgomp1 
 RUN pip install --no-cache-dir transcribe-cpp==0.6.0 av==19.1.0 neutts==2.0.0 numpy fastapi uvicorn python-multipart
 
 COPY models /opt/models
-ENV LISTENING_MODEL_PATH=/opt/models/parakeet-ultra/parakeet-ultra-Q8_0.gguf
-ENV SPEAKING_MODEL_PATH=/opt/models/neutts-mini-1
+ENV TRANSCRIBE_MODEL_PATH=/opt/models/parakeet-ultra/parakeet-ultra-Q8_0.gguf
+ENV SPEAK_MODEL_PATH=/opt/models/neutts-mini-1
 
 COPY *.py /app/
 WORKDIR /app

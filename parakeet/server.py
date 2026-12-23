@@ -8,11 +8,11 @@ from pydantic import BaseModel
 
 import audio
 from language import detect
-from listening import Listener
-from speaking import DEFAULT_VOICE, SAMPLE_RATE, Speaker
+from speak import DEFAULT_VOICE, SAMPLE_RATE, Speaker
+from transcribe import Transcriber
 
-listener = Listener(os.environ["LISTENING_MODEL_PATH"], threads=int(os.environ.get("THREADS", "4")))
-speaker = Speaker(os.environ["SPEAKING_MODEL_PATH"])
+transcriber = Transcriber(os.environ["TRANSCRIBE_MODEL_PATH"], threads=int(os.environ.get("THREADS", "4")))
+speaker = Speaker(os.environ["SPEAK_MODEL_PATH"])
 app = FastAPI()
 app.state.language = "en"
 
@@ -40,7 +40,7 @@ def health():
 @app.post("/v1/audio/transcriptions")
 def transcribe(file: UploadFile):
     try:
-        return {"text": listener.transcribe(file.file.read())}
+        return {"text": transcriber.transcribe(file.file.read())}
     except audio.UnreadableAudio:
         raise HTTPException(400, "This is not audio that can be read.")
 
