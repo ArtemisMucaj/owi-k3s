@@ -12,4 +12,4 @@ COPY *.py /app/
 WORKDIR /app
 RUN useradd --uid 1000 --create-home parakeet
 USER 1000
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "index:app", "--host", "0.0.0.0", "--port", "8080"]
