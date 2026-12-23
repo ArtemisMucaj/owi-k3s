@@ -1,4 +1,5 @@
 # Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (image_proxy.py).
+# The image server only runs while it draws: idle, it would still hold 680 MB of the GPU.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,7 +30,24 @@ spec:
         - name: images
           # master-cuda of release master-1288-addada6. That tag moves, the digest doesn't.
           image: ghcr.io/leejet/stable-diffusion.cpp@sha256:88e5a8077523e223757fb6be6b156a69a2a273628b9a3fa59db579efe9737c2e
-          command: [/sd-server]
+          # Runs the image server for as long as image-proxy keeps the file /control/draw.
+          command:
+            - sh
+            - -c
+            - |
+              pid=
+              trap '[ -n "$pid" ] && kill "$pid"; exit 0' TERM
+              while :; do
+                if [ -e /control/draw ]; then
+                  /sd-server "$@" & pid=$!
+                  while [ -e /control/draw ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; done
+                  kill "$pid" 2>/dev/null
+                  wait "$pid"
+                  pid=
+                fi
+                sleep 0.5
+              done
+            - sd-server
           args:
             - --listen-ip
             - 127.0.0.1  # only for image-proxy
@@ -70,6 +88,8 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            - name: control
+              mountPath: /control
           resources:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {memory: 5Gi}
@@ -87,7 +107,8 @@ spec:
             - name: image-proxy
               mountPath: /app
               readOnly: true
-          # It passes these on, so they check the image server too.
+            - name: control
+              mountPath: /control
           startupProbe:
             httpGet: {path: /v1/models, port: http}
             periodSeconds: 5
@@ -105,6 +126,8 @@ spec:
             path: /home/amucaj/.cache/image-models  # filled by `owi build`
             type: Directory
         - name: tmp
+          emptyDir: {}
+        - name: control
           emptyDir: {}
         - name: image-proxy
           configMap:

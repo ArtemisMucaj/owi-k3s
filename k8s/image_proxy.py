@@ -1,7 +1,8 @@
-"""The proxy in front of the image server: it frees the GPU before each picture.
+"""The proxy in front of the image server: it frees the GPU before each picture, and after it.
 
 A chat model and the image model don't fit together: neither on the GPU nor in RAM. So this waits
-for the chat model to finish its answer, has llama.cpp unload it, then passes the request on.
+for the chat model to finish its answer, has llama.cpp unload it, starts the image server, passes
+the request on, then stops the image server: idle, it would still hold 680 MB of the GPU.
 llama.cpp loads the model again by itself at the next message.
 Standard library only.
 """
@@ -11,14 +12,20 @@ import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import quote
 
 LLAMA_URL = "http://llama.open-webui:8080"
 IMAGES_URL = "http://127.0.0.1:8368"
 PORT = 8080
+MODELS = {"data": [{"id": "sd-cpp-local", "object": "model", "owned_by": "local"}]}
 # Open WebUI gives up after 300 seconds, and a picture takes about 100.
 WAIT_FOR_CHAT = 150
 DRAWING_TIMEOUT = 300
+START_TIMEOUT = 60
+STOP_TIMEOUT = 30
+# The image server runs for as long as this file exists (see images.yaml).
+DRAW = Path("/control/draw")
 
 one_picture = threading.Lock()
 
@@ -76,21 +83,57 @@ def free_gpu():
             time.sleep(1)
 
 
+def image_server_runs():
+    try:
+        with urllib.request.urlopen(IMAGES_URL + "/v1/models", timeout=5):
+            return True
+    except OSError:
+        return False
+
+
+def wait_for_image_server(running, timeout):
+    deadline = time.monotonic() + timeout
+    while image_server_runs() != running:
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"the image server did not {'start' if running else 'stop'}")
+        time.sleep(0.3)
+
+
+def start_image_server():
+    DRAW.touch()
+    wait_for_image_server(True, START_TIMEOUT)
+
+
+def stop_image_server():
+    DRAW.unlink(missing_ok=True)
+    try:
+        wait_for_image_server(False, STOP_TIMEOUT)
+    except TimeoutError as error:
+        print(error, flush=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.pass_on(None)
+        # Answered here: the image server is off between pictures.
+        if self.path == "/v1/models":
+            self.answer(200, json.dumps(MODELS).encode(), "application/json")
+        else:
+            self.fail(404, "Not found.")
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with one_picture:
             try:
                 free_gpu()
+                start_image_server()
             except GpuBusy:
                 self.fail(503, "The GPU is busy with a chat. Try again in a moment.")
             except OSError as error:
-                self.fail(502, f"Could not free the GPU: {error}")
+                self.fail(502, f"Could not get the GPU ready: {error}")
             else:
                 self.pass_on(body)
+            finally:
+                stop_image_server()
 
     def pass_on(self, body):
         request = urllib.request.Request(
@@ -123,4 +166,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    DRAW.unlink(missing_ok=True)  # left behind if this stopped while drawing
     ThreadingHTTPServer(("", PORT), Handler).serve_forever()
