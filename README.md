@@ -6,7 +6,7 @@ Open WebUI on k3s, with your llama.cpp models on the GPU and a personal terminal
 
 ```sh
 sudo ./owi install          # NVIDIA Container Toolkit + k3s
-./owi build                 # openai-endpoint, speech-to-speech and parakeet images, imported into k3s
+./owi build                 # openai-endpoint, speech-to-speech and parakeet images, and the picture models
 ./owi up
 ./owi tailscale             # optional: https://<machine>.<tailnet>.ts.net:8443
 ```
@@ -60,6 +60,19 @@ In a realtime call you talk freely and can interrupt. [speech-to-speech](https:/
 - Models that think first are much slower. For `mistral-medium-latest`, set **Reasoning Effort** to `none` in the chat's controls.
 - One call at a time.
 - To change the small model, edit `--model_name` in `k8s/speech-to-speech.yaml`.
+
+## Pictures
+
+Ask for a picture in a chat with **Image** switched on, or add a picture and say what to change. [FLUX.3 Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein) draws it on your GPU, with [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp).
+
+`./owi build` downloads the models (6.3 GB). Before the first build, accept the terms on [its page](https://huggingface.co/black-forest-labs/flux-3-image-klein) and run `hf auth login`. The model is for non-commercial use; its terms say when you may sell the pictures.
+
+Good to know, measured on a GTX 1080:
+
+- A picture takes 1 to 1.5 minutes, an edit about 2.
+- The GPU can't hold a chat model and the picture model together, so they take turns. A picture waits for the current answer, then the chat model is unloaded. It loads again at your next message, which can take a minute for a large one.
+- A local model that has to start while a picture is being drawn can fail with "failed to load". Send the message again once the picture is there. Models of `openai-endpoint` are not affected.
+- The more detail you give, the better the picture. Open WebUI has the chat model write out a short request for you.
 
 ## Terminals
 

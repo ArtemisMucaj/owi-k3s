@@ -8,6 +8,7 @@ OPENAI_ENDPOINT_REF="${OPENAI_ENDPOINT_REF:-main}"
 OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
 SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
+IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
 NS=open-webui
 ENV_FILE=k8s/.env
 
@@ -16,14 +17,15 @@ usage() {
 Usage: $0 <command>
 
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
-  build              build the openai-endpoint, speech-to-speech and parakeet images and import them into k3s
+  build              build the openai-endpoint, speech-to-speech and parakeet images and import them into k3s,
+                     and download the models for pictures
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
   status             show what's running
-  logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, parakeet, terminals,
-                     setup, rakazo-api, rakazo-worker or rakazo-web
+  logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, parakeet, images,
+                     terminals, setup, rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -68,6 +70,7 @@ build() {
   download_speech_models
   docker build -t "$PARAKEET_IMAGE" parakeet/
   import "$PARAKEET_IMAGE" .parakeet-image-id parakeet
+  download_image_models
 }
 
 # The exact versions, so that a build always gives the same speech.
@@ -80,6 +83,21 @@ download_speech_models() {
     --revision 0d00c58515ae2063ef41a9781a64005a0bab6ed0 --local-dir parakeet/models/neutts-mini-1 \
     || die "Could not download NeuTTS. It needs a Hugging Face account:
   1. Accept its terms: https://huggingface.co/neuphonic/neutts-mini-1
+  2. Sign in with a read token: hf auth login"
+}
+
+# FLUX.3 Klein, the model that reads its prompts, and its decoder: 6.3 GB.
+download_image_models() {
+  hf download leejet/flux-3-image-klein-GGUF flux3-image-klein-Q4_K.gguf \
+    --revision 57dfa91df2284f4985a4107c399d05d12e0f9b63 --local-dir "$IMAGE_MODELS" \
+    || die "Could not download FLUX.3 Klein. It needs the hf command."
+  hf download unsloth/Qwen3-VL-4B-Instruct-GGUF Qwen3-VL-4B-Instruct-Q4_K_M.gguf \
+    --revision 00c00da0690c4b14b5539b02c4ea5d7c9102b35e --local-dir "$IMAGE_MODELS" \
+    || die "Could not download Qwen3-VL."
+  hf download black-forest-labs/flux-3-image-klein ae.safetensors \
+    --revision 3b767ff9b5261d71645e2ec49d87d298d955238d --local-dir "$IMAGE_MODELS" \
+    || die "Could not download the decoder of FLUX.3 Klein. It needs a Hugging Face account:
+  1. Accept its terms: https://huggingface.co/black-forest-labs/flux-3-image-klein
   2. Sign in with a read token: hf auth login"
 }
 
@@ -215,9 +233,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | images | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|images|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

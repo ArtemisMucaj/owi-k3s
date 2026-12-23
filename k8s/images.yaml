@@ -1,0 +1,143 @@
+# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (make_room.py).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: images
+  namespace: open-webui
+  labels:
+    app: images
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # never two on the GPU
+  selector:
+    matchLabels:
+      app: images
+  template:
+    metadata:
+      labels:
+        app: images
+    spec:
+      automountServiceAccountToken: false
+      # llama.cpp holds the only nvidia.com/gpu. This runtime and NVIDIA_VISIBLE_DEVICES give access without one.
+      runtimeClassName: nvidia
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: images
+          # master-cuda of release master-1288-addada6. That tag moves, the digest doesn't.
+          image: ghcr.io/leejet/stable-diffusion.cpp@sha256:88e5a8077523e223757fb6be6b156a69a2a273628b9a3fa59db579efe9737c2e
+          command: [/sd-server]
+          args:
+            - --listen-ip
+            - 127.0.0.1  # only for make-room
+            - --listen-port
+            - "8368"
+            - --diffusion-model
+            - /models/flux3-image-klein-Q4_K.gguf
+            - --llm
+            - /models/Qwen3-VL-4B-Instruct-Q4_K_M.gguf
+            - --vae
+            - /models/ae.safetensors
+            - --steps
+            - "8"
+            - --cfg-scale
+            - "1.0"
+            - --sampling-method
+            - euler
+            # Use about 3 GB of the GPU, and read the models from disk instead of keeping them in RAM.
+            - --max-vram
+            - "3"
+            - --params-backend
+            - disk
+            # Decode in tiles: a whole picture at once would not fit.
+            - --vae-tiling
+            - --vae-tile-size
+            - 512x512
+            - --vae-tile-overlap
+            - "0.25"
+          env:
+            - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 5Gi}
+        - name: make-room
+          image: python:3.13-slim-trixie
+          command: [python3, /app/make_room.py]
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - name: make-room
+              mountPath: /app
+              readOnly: true
+          # It passes these on, so they check the image server too.
+          startupProbe:
+            httpGet: {path: /v1/models, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /v1/models, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: models
+          hostPath:
+            path: /home/amucaj/.cache/image-models  # filled by `owi build`
+            type: Directory
+        - name: tmp
+          emptyDir: {}
+        - name: make-room
+          configMap:
+            name: make-room
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: images
+  namespace: open-webui
+spec:
+  selector:
+    app: images
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# It asks for no key, so only Open WebUI may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: images
+  namespace: open-webui
+spec:
+  podSelector:
+    matchLabels:
+      app: images
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: open-webui
+      ports:
+        - port: http
