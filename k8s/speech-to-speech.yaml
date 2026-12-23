@@ -1,8 +1,8 @@
 # Realtime calls in Open WebUI, with Hugging Face speech-to-speech.
 #   - Notices when you start and stop talking (on the CPU), and lets you interrupt.
-#   - parakeet listens and llama speaks. A small, fast model of openai-endpoint makes small talk and
+#   - parakeet listens and speaks. A small, fast model of openai-endpoint makes small talk and
 #     passes real questions on to the model you chat with.
-#   - It checks parakeet and llama at startup, so it restarts until they answer.
+#   - It checks parakeet at startup, so it restarts until it answers.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,10 +39,10 @@ spec:
             - --openai_stt_api_key=none
             - --openai_stt_model=parakeet-ultra
             - --tts=openai
-            - --openai_tts_base_url=http://parakeet:8080/v1  # passes it on to llama, with the language
+            - --openai_tts_base_url=http://parakeet:8080/v1
             - --openai_tts_api_key=none
-            - --openai_tts_model=lfm3-omni-2b
-            - --openai_tts_voice=female
+            - --openai_tts_model=neutts-mini-1
+            - --openai_tts_voice=male
             - --llm_backend=chat-completions
             - --responses_api_base_url=http://openai-endpoint:8787/v1
             # claude-haiku works too, but is slower.

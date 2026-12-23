@@ -18,8 +18,8 @@ OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
 SPEECH_TO_SPEECH_URL = "http://speech-to-speech.open-webui:8765/v1"
 PARAKEET_URL = "http://parakeet.open-webui:8080/v1"
 LISTENING_MODEL = "parakeet-ultra"
-VOICE_MODEL = "lfm3-omni-2b"
-VOICE = "female"
+VOICE_MODEL = "neutts-mini-1"
+VOICE = "male"
 # Open WebUI's own instructions, shorter and stricter: with those, small models often answer by themselves.
 CALL_PROMPT = """You are the assistant in this chat, speaking with the user. Speak naturally and briefly, in the user's language.
 generate_chat_completion connects your voice to the reasoning, history and tools of this chat. You are one assistant: say "I", and never mention another model or a handoff unless asked.
@@ -118,22 +118,21 @@ def register_models(token, name, url, key, connection_type):
 
 
 def register_voice(token):
-    """Listen and speak through parakeet, unless another engine was chosen in the UI."""
+    """Transcribe and speak through parakeet, unless another engine was chosen in the UI."""
     config = call(token, "GET", "/api/v1/audio/config")
-    local = {"ENGINE": "openai", "OPENAI_API_KEY": "none"}
-    listen = {**local, "OPENAI_API_BASE_URL": PARAKEET_URL, "MODEL": LISTENING_MODEL}
-    speak = {**local, "OPENAI_API_BASE_URL": PARAKEET_URL, "MODEL": VOICE_MODEL, "VOICE": VOICE}
-    stt, tts = config["stt"], config["tts"]
+    parakeet = {"ENGINE": "openai", "OPENAI_API_KEY": "none", "OPENAI_API_BASE_URL": PARAKEET_URL}
+    stt, tts = dict(config["stt"]), dict(config["tts"])
     # An empty engine is Open WebUI's default: Whisper on the CPU to listen, the browser's voice to speak.
-    # Before parakeet, both went to llama.
-    new_stt = not stt["ENGINE"] or (stt["OPENAI_API_BASE_URL"], stt["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
-    old_tts = (tts["OPENAI_API_BASE_URL"], tts["MODEL"]) == (LLAMA_URL, VOICE_MODEL)
-    new_tts = not tts["ENGINE"] or old_tts
-    if new_stt:
-        stt.update(listen)
-    if new_tts:
-        tts.update({**speak, "VOICE": tts["VOICE"]} if old_tts else speak)
-    if new_stt or new_tts:
+    if not stt["ENGINE"]:
+        stt.update(parakeet)
+    if not tts["ENGINE"]:
+        tts.update(parakeet, VOICE=VOICE)
+    # Keep the names of the models up to date.
+    if stt["OPENAI_API_BASE_URL"] == PARAKEET_URL:
+        stt["MODEL"] = LISTENING_MODEL
+    if tts["OPENAI_API_BASE_URL"] == PARAKEET_URL:
+        tts["MODEL"] = VOICE_MODEL
+    if (stt, tts) != (config["stt"], config["tts"]):
         call(token, "POST", "/api/v1/audio/config/update", {"stt": stt, "tts": tts})
         print("Registered the voice.")
 
