@@ -1,5 +1,7 @@
 k8s/.env
 __pycache__/
 .openai-endpoint-image-id
+.speech-to-speech-image-id
+.parakeet-image-id
 k8s/rakazo/*.env
 k8s/rakazo/*.log

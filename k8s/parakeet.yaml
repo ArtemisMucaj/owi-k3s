@@ -1,0 +1,95 @@
+# Speech, in calls, for dictation and for reading aloud. Parakeet listens here, on the CPU.
+# llama speaks: requests to it pass through here, to add the language.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parakeet
+  namespace: open-webui
+  labels:
+    app: parakeet
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: parakeet
+  template:
+    metadata:
+      labels:
+        app: parakeet
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: parakeet
+          image: parakeet:local
+          imagePullPolicy: Never
+          env:
+            - {name: THREADS, value: "4"}  # one per CPU core
+            - {name: LLAMA_URL, value: "http://llama:8080/v1"}
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # It only listens once the model is loaded.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 1Gi}
+            limits: {memory: 3Gi}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: parakeet
+  namespace: open-webui
+spec:
+  selector:
+    app: parakeet
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# It asks for no key, so only Open WebUI and speech-to-speech may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: parakeet
+  namespace: open-webui
+spec:
+  podSelector:
+    matchLabels:
+      app: parakeet
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: open-webui
+        - podSelector:
+            matchLabels:
+              app: speech-to-speech
+      ports:
+        - port: http
