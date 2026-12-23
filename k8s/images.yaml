@@ -1,4 +1,4 @@
-# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (image_proxy.py).
+# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (images/image_proxy.py).
 # The image server only runs while it draws: idle, it would still hold 680 MB of the GPU.
 apiVersion: apps/v1
 kind: Deployment
@@ -28,29 +28,12 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: images
-          # master-cuda of release master-1288-addada6. That tag moves, the digest doesn't.
-          image: ghcr.io/leejet/stable-diffusion.cpp@sha256:88e5a8077523e223757fb6be6b156a69a2a273628b9a3fa59db579efe9737c2e
-          # Runs the image server for as long as image-proxy keeps the file /control/draw.
-          command:
-            - sh
-            - -c
-            - |
-              pid=
-              trap '[ -n "$pid" ] && kill "$pid"; exit 0' TERM
-              while :; do
-                if [ -e /control/draw ]; then
-                  /sd-server "$@" & pid=$!
-                  while [ -e /control/draw ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; done
-                  kill "$pid" 2>/dev/null
-                  wait "$pid"
-                  pid=
-                fi
-                sleep 0.5
-              done
-            - sd-server
+          image: images:local
+          imagePullPolicy: Never
+          # For the image server, which image_proxy.py starts for each picture.
           args:
             - --listen-ip
-            - 127.0.0.1  # only for image-proxy
+            - 127.0.0.1  # only for image_proxy.py
             - --listen-port
             - "8368"
             - --diffusion-model
@@ -78,6 +61,9 @@ spec:
             - "0.25"
           env:
             - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+          ports:
+            - name: http
+              containerPort: 8080
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -88,38 +74,13 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
-            - name: control
-              mountPath: /control
-          resources:
-            requests: {cpu: 100m, memory: 512Mi}
-            limits: {memory: 5Gi}
-        - name: image-proxy
-          image: python:3.13-slim-trixie
-          command: [python3, /app/image_proxy.py]
-          ports:
-            - name: http
-              containerPort: 8080
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: {drop: [ALL]}
-          volumeMounts:
-            - name: image-proxy
-              mountPath: /app
-              readOnly: true
-            - name: control
-              mountPath: /control
-          startupProbe:
-            httpGet: {path: /v1/models, port: http}
-            periodSeconds: 5
-            failureThreshold: 60
           readinessProbe:
             httpGet: {path: /v1/models, port: http}
             periodSeconds: 10
             timeoutSeconds: 5
           resources:
-            requests: {cpu: 10m, memory: 32Mi}
-            limits: {memory: 256Mi}
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 5Gi}
       volumes:
         - name: models
           hostPath:
@@ -127,11 +88,6 @@ spec:
             type: Directory
         - name: tmp
           emptyDir: {}
-        - name: control
-          emptyDir: {}
-        - name: image-proxy
-          configMap:
-            name: image-proxy
 ---
 apiVersion: v1
 kind: Service

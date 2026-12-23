@@ -7,12 +7,15 @@ llama.cpp loads the model again by itself at the next message.
 Standard library only.
 """
 import json
+import signal
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import quote
 
 LLAMA_URL = "http://llama.open-webui:8080"
@@ -24,8 +27,8 @@ WAIT_FOR_CHAT = 150
 DRAWING_TIMEOUT = 300
 START_TIMEOUT = 60
 STOP_TIMEOUT = 30
-# The image server runs for as long as this file exists (see images.yaml).
-DRAW = Path("/control/draw")
+# Its arguments are those of this script (see images.yaml).
+IMAGE_SERVER = ["/sd-server", *sys.argv[1:]]
 
 one_picture = threading.Lock()
 
@@ -83,7 +86,7 @@ def free_gpu():
             time.sleep(1)
 
 
-def image_server_runs():
+def image_server_answers():
     try:
         with urllib.request.urlopen(IMAGES_URL + "/v1/models", timeout=5):
             return True
@@ -91,25 +94,26 @@ def image_server_runs():
         return False
 
 
-def wait_for_image_server(running, timeout):
-    deadline = time.monotonic() + timeout
-    while image_server_runs() != running:
-        if time.monotonic() > deadline:
-            raise TimeoutError(f"the image server did not {'start' if running else 'stop'}")
-        time.sleep(0.3)
-
-
-def start_image_server():
-    DRAW.touch()
-    wait_for_image_server(True, START_TIMEOUT)
-
-
-def stop_image_server():
-    DRAW.unlink(missing_ok=True)
+@contextmanager
+def image_server():
+    """Runs the image server for the time of a picture."""
+    server = subprocess.Popen(IMAGE_SERVER)
     try:
-        wait_for_image_server(False, STOP_TIMEOUT)
-    except TimeoutError as error:
-        print(error, flush=True)
+        deadline = time.monotonic() + START_TIMEOUT
+        while not image_server_answers():
+            if server.poll() is not None:
+                raise OSError(f"the image server stopped with status {server.returncode}")
+            if time.monotonic() > deadline:
+                raise OSError("the image server did not start in time")
+            time.sleep(0.3)
+        yield
+    finally:
+        server.terminate()
+        try:
+            server.wait(STOP_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -125,15 +129,12 @@ class Handler(BaseHTTPRequestHandler):
         with one_picture:
             try:
                 free_gpu()
-                start_image_server()
+                with image_server():
+                    self.pass_on(body)
             except GpuBusy:
                 self.fail(503, "The GPU is busy with a chat. Try again in a moment.")
             except OSError as error:
                 self.fail(502, f"Could not get the GPU ready: {error}")
-            else:
-                self.pass_on(body)
-            finally:
-                stop_image_server()
 
     def pass_on(self, body):
         request = urllib.request.Request(
@@ -166,5 +167,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    DRAW.unlink(missing_ok=True)  # left behind if this stopped while drawing
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     ThreadingHTTPServer(("", PORT), Handler).serve_forever()

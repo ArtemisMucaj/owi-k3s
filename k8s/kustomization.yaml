@@ -21,11 +21,6 @@ configMapGenerator:
     namespace: open-webui
     files:
       - models.ini=llama-models.ini
-  # Frees the GPU before each picture.
-  - name: image-proxy
-    namespace: open-webui
-    files:
-      - image_proxy.py
   # What the setup job runs.
   - name: bootstrap
     namespace: open-webui
