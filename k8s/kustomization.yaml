@@ -22,10 +22,10 @@ configMapGenerator:
     files:
       - models.ini=llama-models.ini
   # Frees the GPU before each picture.
-  - name: make-room
+  - name: image-proxy
     namespace: open-webui
     files:
-      - make_room.py
+      - image_proxy.py
   # What the setup job runs.
   - name: bootstrap
     namespace: open-webui

@@ -1,4 +1,4 @@
-"""Stands in front of the image server, and frees the GPU before each picture.
+"""The proxy in front of the image server: it frees the GPU before each picture.
 
 A chat model and the image model don't fit together: neither on the GPU nor in RAM. So this waits
 for the chat model to finish its answer, has llama.cpp unload it, then passes the request on.
@@ -64,7 +64,7 @@ def unload(name):
     print(f"Unloaded {name}.", flush=True)
 
 
-def make_room():
+def free_gpu():
     deadline = time.monotonic() + WAIT_FOR_CHAT
     while models := running_models():
         if not any(is_answering(*model) for model in models):
@@ -84,7 +84,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with one_picture:
             try:
-                make_room()
+                free_gpu()
             except GpuBusy:
                 self.fail(503, "The GPU is busy with a chat. Try again in a moment.")
             except OSError as error:

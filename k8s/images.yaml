@@ -1,4 +1,4 @@
-# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (make_room.py).
+# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (image_proxy.py).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -32,7 +32,7 @@ spec:
           command: [/sd-server]
           args:
             - --listen-ip
-            - 127.0.0.1  # only for make-room
+            - 127.0.0.1  # only for image-proxy
             - --listen-port
             - "8368"
             - --diffusion-model
@@ -73,9 +73,9 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {memory: 5Gi}
-        - name: make-room
+        - name: image-proxy
           image: python:3.13-slim-trixie
-          command: [python3, /app/make_room.py]
+          command: [python3, /app/image_proxy.py]
           ports:
             - name: http
               containerPort: 8080
@@ -84,7 +84,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           volumeMounts:
-            - name: make-room
+            - name: image-proxy
               mountPath: /app
               readOnly: true
           # It passes these on, so they check the image server too.
@@ -106,9 +106,9 @@ spec:
             type: Directory
         - name: tmp
           emptyDir: {}
-        - name: make-room
+        - name: image-proxy
           configMap:
-            name: make-room
+            name: image-proxy
 ---
 apiVersion: v1
 kind: Service
