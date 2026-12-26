@@ -61,6 +61,8 @@ Local models handle speech, in calls, for dictation and for reading answers alou
 - **NeuTTS Mini 1** speaks. It is free for personal use, and for companies with less than $1 million in yearly revenue.
 - **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** speaks too, with more voices. It uses about 1 GB of memory.
 
+Each of them leaves the memory after 10 minutes without use, and loads again when you need it. So the first words after a break take a few seconds longer. A live call loads them as soon as it starts. To change the time: `IDLE_MINUTES` in `k8s/parakeet.yaml`.
+
 `./owi build` downloads them, with the `hf` command. NeuTTS needs a Hugging Face account, so before the first build:
 
 1. Accept the terms on [its page](https://huggingface.co/neuphonic/neutts-mini-1).

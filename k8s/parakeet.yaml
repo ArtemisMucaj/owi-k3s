@@ -28,6 +28,7 @@ spec:
           imagePullPolicy: Never
           env:
             - {name: THREADS, value: "4"}  # one per CPU core
+            - {name: IDLE_MINUTES, value: "10"}  # then a model leaves the memory, until its next use
           ports:
             - name: http
               containerPort: 8080

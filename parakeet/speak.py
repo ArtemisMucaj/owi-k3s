@@ -1,12 +1,10 @@
 """Turns text into speech, with NeuTTS."""
 import logging
 
-import numpy as np
 from neutts import NeuTTSMini
 
+from audio import silence, to_pcm
 from sentences import split_text
-
-SAMPLE_RATE = 24000
 
 log = logging.getLogger("uvicorn.error")
 
@@ -33,11 +31,3 @@ class Speaker:
                 log.info("Skipped a part: %s", error)
         if not spoken:
             yield silence(0.1)  # callers take no audio at all for a failure
-
-
-def to_pcm(samples):
-    return (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
-
-
-def silence(seconds):
-    return to_pcm(np.zeros(int(seconds * SAMPLE_RATE)))

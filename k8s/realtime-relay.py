@@ -11,12 +11,14 @@ import os
 import signal
 import sys
 import time
+import urllib.request
 
 import websockets
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
 SPEECH_TO_SPEECH_URL = "ws://127.0.0.1:8765/v1/realtime"
+LOAD_URL = "http://parakeet:8080/load"
 PORT = 9121
 PASS_PREFIX = "openai-insecure-api-key."  # How Realtime clients send a key from a browser.
 KEY = os.environ.pop("REALTIME_KEY").encode()  # not for speech-to-speech
@@ -53,7 +55,16 @@ async def pass_on(source, target):
         await target.send(message)
 
 
+def load_voice():
+    """The voice models leave the memory when nobody uses them: they load while you say your first words."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(LOAD_URL, method="POST"), timeout=5).close()
+    except OSError as error:  # they load at their first use too
+        print(f"Could not load the voice early: {error}", flush=True)
+
+
 async def call(browser):
+    loading = asyncio.create_task(asyncio.to_thread(load_voice))
     try:
         async with connect(SPEECH_TO_SPEECH_URL, max_size=None) as service:
             ways = [asyncio.create_task(pass_on(browser, service)), asyncio.create_task(pass_on(service, browser))]
@@ -64,6 +75,7 @@ async def call(browser):
     except (OSError, websockets.WebSocketException) as error:
         print(f"No call: {error}", flush=True)
         await browser.close(1013, "The voice service is busy or not running.")
+    await loading
 
 
 async def main():

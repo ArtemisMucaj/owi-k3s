@@ -5,7 +5,8 @@ FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7
 RUN apk add --no-cache python-3.13 uv libgomp libstdc++ \
       py3.13-av py3.13-huggingface-hub py3.13-pydantic py3.13-pyyaml py3.13-requests py3.13-safetensors \
       py3.13-sentencepiece py3.13-starlette py3.13-tokenizers py3.13-uvicorn
-ENV UV_SYSTEM_PYTHON=1 UV_NO_CACHE=1
+# Compiled once here: the pod cannot write, so it would compile PyTorch again each time a voice loads.
+ENV UV_SYSTEM_PYTHON=1 UV_NO_CACHE=1 UV_COMPILE_BYTECODE=1
 # What Wolfi does not have, or not in the right version. PyTorch apart, for the version without CUDA.
 RUN uv pip install torch==2.11.0+cpu --index-url https://download.pytorch.org/whl/cpu
 RUN uv pip install transcribe-cpp==0.6.0 neutts==2.0.0 pocket-tts==4.0.1 "tokenizers<1" num2words==0.5.14 \
