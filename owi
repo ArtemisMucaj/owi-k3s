@@ -9,6 +9,7 @@ SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
 IMAGES_IMAGE=images:local
 IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
+VOICE_MODELS=/home/amucaj/.cache/voice-models  # the folder k8s/parakeet.yaml mounts
 NS=owi
 ENV_FILE=k8s/.env
 HERMES_ENV_FILE=k8s/hermes.env
@@ -77,17 +78,17 @@ build() {
 # The exact versions, so that a build always gives the same speech.
 download_speech_models() {
   hf download handy-computer/parakeet-ultra-gguf parakeet-ultra-Q8_0.gguf \
-    --revision a1539be1b849ea7463b88343e5277b373d0c4ea9 --local-dir parakeet/models/parakeet-ultra \
+    --revision a1539be1b849ea7463b88343e5277b373d0c4ea9 --local-dir "$VOICE_MODELS/parakeet-ultra" \
     || die "Could not download Parakeet. It needs the hf command."
   hf download neuphonic/neutts-mini-1 \
     config.json LICENSE THIRD_PARTY_NOTICES.md neutts-backbone-q8_0.gguf neutts-decoder-q8_0.gguf \
-    --revision 0d00c58515ae2063ef41a9781a64005a0bab6ed0 --local-dir parakeet/models/neutts-mini-1 \
+    --revision 0d00c58515ae2063ef41a9781a64005a0bab6ed0 --local-dir "$VOICE_MODELS/neutts-mini-1" \
     || die "Could not download NeuTTS. It needs a Hugging Face account:
   1. Accept its terms: https://huggingface.co/neuphonic/neutts-mini-1
   2. Sign in with a read token: hf auth login"
   hf download kyutai/pocket-tts-without-voice-cloning \
     --include "languages/english/[mte]*" --include "languages/french/[mte]*" \
-    --revision a7056f505a4a8ca72d8b5fb1440071d6f1a35739 --local-dir parakeet/models/pocket-tts \
+    --revision a7056f505a4a8ca72d8b5fb1440071d6f1a35739 --local-dir "$VOICE_MODELS/pocket-tts" \
     || die "Could not download Pocket TTS."
 }
 
