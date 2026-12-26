@@ -102,7 +102,7 @@ spec:
       port: 8080
       targetPort: http
 ---
-# It asks for no key, so only Open WebUI may reach it.
+# It asks for no key, so only Open WebUI and Hermes may reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -118,5 +118,8 @@ spec:
         - podSelector:
             matchLabels:
               app: open-webui
+        - podSelector:
+            matchLabels:
+              app: hermes
       ports:
         - port: http

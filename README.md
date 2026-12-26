@@ -15,6 +15,26 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 
 [Rakazo](https://github.com/elie222/rakazo) can run alongside it: fill in `k8s/rakazo/*.env` (see the `.example` files) and `./owi up` deploys it as Rakazo's own k3s guide describes, computers included.
 
+## Hermes
+
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) runs next to Open WebUI, to compare it with Rakazo. `./owi up` deploys it.
+
+- **In Open WebUI**: pick the model `hermes-agent`.
+- **Its own web app**: `./owi tailscale` serves it at `https://<machine>.<tailnet>.ts.net:8444`. Use this address on this machine too. Sign in as `admin`, with the password from `grep AUTH_PASSWORD k8s/hermes.env | cut -d= -f2-`.
+
+Good to know:
+
+- It uses `claude-opus`, on your Claude plan. Each request starts with about 16,000 tokens of its own instructions and tools.
+- Its commands run in its own container. It reaches the internet, your models, the voice and pictures, but not the rest of the cluster or your network.
+- It has a desktop with a browser, that starts when needed and stops after 30 minutes.
+- Pictures, voice and dictation use the same local services as Open WebUI.
+- **Talk to Hermes** in the web app starts a live call, which you can interrupt. The phone app takes turns instead. It uses the same service as the [realtime calls](#realtime-calls) of Open WebUI, one call at a time. Hermes calls it "ElevenLabs", but nothing goes there.
+- The desktop and voice are for its web app and phone app. As a model in Open WebUI, it has fewer tools.
+- Keep the plugin `dashboard_auth/basic` on: without it, nobody can sign in to the web app.
+- It has `gh`. To let it use GitHub, ask it to sign in.
+- Only the plugins and skills in use are on. `hermes plugins enable <name>` brings a plugin back. Skills are listed in `skills.external_dirs`, and an update adds no others.
+- `k8s/hermes-config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
+
 ## Mistral Vibe and Claude
 
 `openai-endpoint` serves the models of both accounts, to Open WebUI and Rakazo:

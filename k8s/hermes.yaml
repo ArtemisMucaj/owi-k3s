@@ -1,0 +1,187 @@
+# Hermes Agent (github.com/NousResearch/hermes-agent), to compare with Rakazo.
+#   - Open WebUI: the model "hermes-agent", from http://hermes.open-webui:8642/v1
+#   - Its own web app: http://127.0.0.1:9120 on this machine, or `owi tailscale`
+# Its commands run in this pod, which is what keeps them away from the rest of the machine.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-data
+  namespace: open-webui
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: open-webui
+  labels:
+    app: hermes
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # two gateways must never share the data
+  selector:
+    matchLabels:
+      app: hermes
+  template:
+    metadata:
+      labels:
+        app: hermes
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: config
+          image: &image docker.io/nousresearch/hermes-agent:v1.1.1-desktop@sha256:6a57c5cd9211dee988807e9e160fbb2ea1f143079ac568c2abb53e66cfb63cf5
+          # k3s creates volumes that every user can write to, which Hermes refuses.
+          command:
+            - sh
+            - -ec
+            - |
+              if [ ! -e /opt/data/config.yaml ]; then
+                install -m 600 -o hermes -g hermes /config/config.yaml /opt/data/config.yaml
+                # Hermes does not add its own skills: hermes-config.yaml lists the ones to use.
+                touch /opt/data/.no-bundled-skills
+                chown hermes:hermes /opt/data/.no-bundled-skills
+              fi
+              # The browser of the previous container cannot remove its lock, and the next one would not start.
+              rm -f /opt/data/bot-desktop/browser-profile/Singleton*
+              # The plugin for live calls, always the version of this repository.
+              plugin=/opt/data/plugins/realtime
+              install -d -o hermes -g hermes /opt/data/plugins "$plugin"
+              install -m 644 -o hermes -g hermes /realtime/plugin.yaml /realtime/__init__.py "$plugin"
+              chown hermes:hermes /opt/data
+              chmod 700 /opt/data
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL], add: [CHOWN, DAC_OVERRIDE, FOWNER]}
+          volumeMounts:
+            - {name: data, mountPath: /opt/data}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: realtime, mountPath: /realtime, readOnly: true}
+      containers:
+        - name: hermes
+          image: *image
+          args: [gateway, run]
+          env:
+            - {name: API_SERVER_ENABLED, value: "true"}
+            - {name: API_SERVER_HOST, value: 0.0.0.0}
+            - {name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME, value: admin}
+            # Pictures ask for no key, but Hermes wants one.
+            - {name: LOCAL_SERVICES_KEY, value: none}
+            - name: OPENAI_ENDPOINT_API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
+          envFrom:
+            - secretRef: {name: hermes}
+          ports:
+            - name: api
+              containerPort: 8642
+            - name: webapp
+              containerPort: 9120
+              # Only this machine, not the LAN.
+              hostIP: 127.0.0.1
+              hostPort: 9120
+          # Its init starts as root to prepare the volume, then runs Hermes as user 10000.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+          volumeMounts:
+            - {name: data, mountPath: /opt/data}
+            - {name: shm, mountPath: /dev/shm}
+          startupProbe:
+            httpGet: {path: /health, port: api}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: api}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: api}
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "2", memory: 3Gi}  # its desktop with a browser takes 1.1 to 1.5 GB
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: hermes-data
+        - name: config
+          configMap:
+            name: hermes-config
+        - name: realtime
+          configMap:
+            name: hermes-realtime
+        # For its browser; counts towards the memory limit.
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes
+  namespace: open-webui
+spec:
+  selector:
+    app: hermes
+  ports:
+    - name: api
+      port: 8642
+      targetPort: api
+---
+# It reaches the models, the voice, pictures and the internet, but not the rest of the cluster or the LAN.
+# In the cluster, only Open WebUI may connect to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hermes
+  namespace: open-webui
+spec:
+  podSelector:
+    matchLabels:
+      app: hermes
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: open-webui}
+      ports:
+        - port: api
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels: {app: openai-endpoint}
+      ports:
+        - port: 8787
+    - to:
+        - podSelector:
+            matchLabels: {app: llama}
+        - podSelector:
+            matchLabels: {app: images}
+        - podSelector:
+            matchLabels: {app: parakeet}
+      ports:
+        - port: 8080
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

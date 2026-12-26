@@ -13,6 +13,7 @@ resources:
   - speech-to-speech.yaml
   - images.yaml
   - terminals.yaml
+  - hermes.yaml
   - setup-job.yaml
 
 configMapGenerator:
@@ -26,10 +27,31 @@ configMapGenerator:
     namespace: open-webui
     files:
       - bootstrap.py
+  # What Hermes starts with.
+  - name: hermes-config
+    namespace: open-webui
+    files:
+      - config.yaml=hermes-config.yaml
+  # Its plugin for live calls.
+  - name: hermes-realtime
+    namespace: open-webui
+    files:
+      - hermes-realtime/plugin.yaml
+      - hermes-realtime/__init__.py
+  # What starts speech-to-speech, and lets those calls in.
+  - name: realtime-relay
+    namespace: open-webui
+    files:
+      - relay.py=realtime-relay.py
 
-# Secrets come from k8s/.env (git-ignored); see .env.example.
+# Secrets come from k8s/.env and k8s/hermes.env (git-ignored); see the .example files.
 secretGenerator:
   - name: open-webui
     namespace: open-webui
     envs:
       - .env
+  # Apart, so that a new key here does not restart Open WebUI and the others.
+  - name: hermes
+    namespace: open-webui
+    envs:
+      - hermes.env
