@@ -16,3 +16,28 @@ webapp:
   enabled: true
   host: 0.0.0.0
   port: 9120
+# The desktop starts when Hermes needs it, and stops after 30 minutes without use.
+bot_desktop:
+  auto_start: true
+browser:
+  headed: true  # on the desktop, so that you can watch
+# The local services. They ask for no key, but Hermes wants one.
+image_gen:
+  provider: openai
+  openai:
+    base_url: http://images.open-webui:8080/v1
+    key_env: LOCAL_SERVICES_KEY  # set in hermes.yaml
+    model: flux-3-image-klein
+tts:
+  provider: openai
+  openai:
+    base_url: http://parakeet.open-webui:8080/v1
+    api_key: none
+    model: neutts-mini-1
+    voice: male
+stt:
+  provider: openai
+  openai:
+    base_url: http://parakeet.open-webui:8080/v1
+    api_key: none
+    model: parakeet-ultra

@@ -39,13 +39,19 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       initContainers:
         - name: config
-          image: &image docker.io/nousresearch/hermes-agent:v1.1.1@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
-          command: [sh, -c, "[ -e /opt/data/config.yaml ] || install -m 600 /config/config.yaml /opt/data/config.yaml"]
+          image: &image docker.io/nousresearch/hermes-agent:v1.1.1-desktop@sha256:6a57c5cd9211dee988807e9e160fbb2ea1f143079ac568c2abb53e66cfb63cf5
+          # k3s creates volumes that every user can write to, which Hermes refuses.
+          command:
+            - sh
+            - -ec
+            - |
+              [ -e /opt/data/config.yaml ] || install -m 600 -o hermes -g hermes /config/config.yaml /opt/data/config.yaml
+              chown hermes:hermes /opt/data
+              chmod 700 /opt/data
           securityContext:
-            runAsUser: 10000
-            runAsGroup: 10000
+            runAsUser: 0
             allowPrivilegeEscalation: false
-            capabilities: {drop: [ALL]}
+            capabilities: {drop: [ALL], add: [CHOWN, DAC_OVERRIDE, FOWNER]}
           volumeMounts:
             - {name: data, mountPath: /opt/data}
             - {name: config, mountPath: /config, readOnly: true}
@@ -57,6 +63,8 @@ spec:
             - {name: API_SERVER_ENABLED, value: "true"}
             - {name: API_SERVER_HOST, value: 0.0.0.0}
             - {name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME, value: admin}
+            # Pictures ask for no key, but Hermes wants one.
+            - {name: LOCAL_SERVICES_KEY, value: none}
             - name: OPENAI_ENDPOINT_API_KEY
               valueFrom:
                 secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
@@ -92,7 +100,7 @@ spec:
             failureThreshold: 5
           resources:
             requests: {cpu: 100m, memory: 512Mi}
-            limits: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "2", memory: 3Gi}  # its desktop with a browser takes 1.1 to 1.5 GB
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -117,7 +125,7 @@ spec:
       port: 8642
       targetPort: api
 ---
-# It reaches the models and the internet, but not the rest of the cluster or the LAN.
+# It reaches the models, the voice, pictures and the internet, but not the rest of the cluster or the LAN.
 # In the cluster, only Open WebUI may connect to it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -152,6 +160,10 @@ spec:
     - to:
         - podSelector:
             matchLabels: {app: llama}
+        - podSelector:
+            matchLabels: {app: images}
+        - podSelector:
+            matchLabels: {app: parakeet}
       ports:
         - port: 8080
     - to:
