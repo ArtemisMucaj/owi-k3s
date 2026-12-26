@@ -38,7 +38,11 @@ configMapGenerator:
     files:
       - hermes-realtime/plugin.yaml
       - hermes-realtime/__init__.py
-      - hermes-realtime/relay.py
+  # What starts speech-to-speech, and lets those calls in.
+  - name: realtime-relay
+    namespace: open-webui
+    files:
+      - relay.py=realtime-relay.py
 
 # Secrets come from k8s/.env and k8s/hermes.env (git-ignored); see the .example files.
 secretGenerator:

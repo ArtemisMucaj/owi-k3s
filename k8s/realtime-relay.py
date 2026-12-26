@@ -1,22 +1,25 @@
-"""Passes a call on between the browser and speech-to-speech, which asks for no key.
+"""Starts speech-to-speech, and lets the live calls of Hermes in.
 
-Runs next to Hermes, as a container of its own. It only lets in who has a pass from __init__.py.
+speech-to-speech asks for no key, so a browser goes through here: it needs a pass, which Hermes gives
+to who is signed in (hermes-realtime/__init__.py). Open WebUI does not need this.
 """
 import asyncio
 import hashlib
 import hmac
 import http
 import os
+import signal
+import sys
 import time
 
 import websockets
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
-SPEECH_TO_SPEECH_URL = "ws://speech-to-speech.open-webui:8765/v1/realtime"
+SPEECH_TO_SPEECH_URL = "ws://127.0.0.1:8765/v1/realtime"
 PORT = 9121
 PASS_PREFIX = "openai-insecure-api-key."  # How Realtime clients send a key from a browser.
-KEY = os.environ["HERMES_DASHBOARD_BASIC_AUTH_SECRET"].encode()
+KEY = os.environ.pop("REALTIME_KEY").encode()  # not for speech-to-speech
 
 used = {}  # the passes that opened a call, until they expire
 
@@ -65,7 +68,12 @@ async def call(browser):
 
 async def main():
     async with serve(call, "0.0.0.0", PORT, process_request=check, subprotocols=["realtime"], max_size=2**20) as server:
-        await server.serve_forever()
+        # Its command is the arguments of this script (see speech-to-speech.yaml). They stop together.
+        service = await asyncio.create_subprocess_exec(*sys.argv[1:])
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, service.terminate)
+        status = await service.wait()
+        server.close()
+    sys.exit(abs(status))
 
 
 if __name__ == "__main__":

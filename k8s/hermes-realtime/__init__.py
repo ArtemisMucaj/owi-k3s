@@ -2,7 +2,7 @@
 
 Hermes only knows live engines of cloud services. The one for ElevenLabs speaks OpenAI's Realtime
 protocol, like speech-to-speech, and its client connects to the address that the server gives it.
-So this takes the place of that engine, and gives the address of relay.py.
+So this takes the place of that engine, and gives the address of realtime-relay.py.
 Written for Hermes 1.1.1: check it when you update Hermes.
 """
 import hashlib
@@ -19,7 +19,7 @@ PASS_SECONDS = 300  # The web app may ask for a pass up to 4 minutes before the 
 def new_pass():
     """Opens one call, and nothing else. Hermes only asks for it for someone who is signed in."""
     content = f"{int(time.time()) + PASS_SECONDS}.{secrets.token_hex(16)}"
-    key = os.environ["HERMES_DASHBOARD_BASIC_AUTH_SECRET"].encode()
+    key = os.environ["REALTIME_KEY"].encode()
     return f"{content}.{hmac.new(key, f'realtime {content}'.encode(), hashlib.sha256).hexdigest()}"
 
 

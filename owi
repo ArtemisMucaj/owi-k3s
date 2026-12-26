@@ -172,7 +172,7 @@ fill_env() {
 fill_hermes_env() {
   local ENV_FILE=$HERMES_ENV_FILE key
   [[ -f $ENV_FILE ]] || { cp k8s/hermes.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
-  for key in API_SERVER_KEY HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET; do
+  for key in API_SERVER_KEY HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET REALTIME_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
 }
