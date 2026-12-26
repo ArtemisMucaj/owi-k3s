@@ -1,62 +1,53 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Each file sets its own namespaces: open-webui (the app), open-webui-terminals
-# (one pod per user) and kube-system (GPU access).
+# Everything is in the namespace owi, except the GPU access (kube-system) and Rakazo (rakazo/).
 resources:
   - namespaces.yaml
   - gpu.yaml
-  - open-webui.yaml
   - llama.yaml
   - openai-endpoint.yaml
   - parakeet.yaml
   - speech-to-speech.yaml
   - images.yaml
-  - terminals.yaml
   - hermes.yaml
-  - setup-job.yaml
 
 configMapGenerator:
   # The llama.cpp router's model presets.
   - name: llama-models
-    namespace: open-webui
+    namespace: owi
     files:
       - models.ini=llama-models.ini
   # Who speaks.
   - name: voices
-    namespace: open-webui
+    namespace: owi
     files:
       - voices.yaml
-  # What the setup job runs.
-  - name: bootstrap
-    namespace: open-webui
-    files:
-      - bootstrap.py
   # What Hermes starts with.
   - name: hermes-config
-    namespace: open-webui
+    namespace: owi
     files:
       - config.yaml=hermes-config.yaml
   # Its plugin for live calls.
   - name: hermes-realtime
-    namespace: open-webui
+    namespace: owi
     files:
       - hermes-realtime/plugin.yaml
       - hermes-realtime/__init__.py
   # What starts speech-to-speech, and lets those calls in.
   - name: realtime-relay
-    namespace: open-webui
+    namespace: owi
     files:
       - relay.py=realtime-relay.py
 
 # Secrets come from k8s/.env and k8s/hermes.env (git-ignored); see the .example files.
 secretGenerator:
-  - name: open-webui
-    namespace: open-webui
+  - name: owi
+    namespace: owi
     envs:
       - .env
-  # Apart, so that a new key here does not restart Open WebUI and the others.
+  # Apart, so that a new key here does not restart the others.
   - name: hermes
-    namespace: open-webui
+    namespace: owi
     envs:
       - hermes.env

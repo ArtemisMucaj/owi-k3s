@@ -16,7 +16,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: open-webui
+              kubernetes.io/metadata.name: owi
           podSelector:
             matchLabels:
               app: openai-endpoint

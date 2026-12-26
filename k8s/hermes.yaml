@@ -1,12 +1,11 @@
 # Hermes Agent (github.com/NousResearch/hermes-agent), to compare with Rakazo.
-#   - Open WebUI: the model "hermes-agent", from http://hermes.open-webui:8642/v1
-#   - Its own web app: http://127.0.0.1:9120 on this machine, or `owi tailscale`
+#   - Its web app: http://127.0.0.1:9120 on this machine, or `owi tailscale`
 # Its commands run in this pod, which is what keeps them away from the rest of the machine.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: hermes-data
-  namespace: open-webui
+  namespace: owi
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path
@@ -18,7 +17,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: hermes
-  namespace: open-webui
+  namespace: owi
   labels:
     app: hermes
 spec:
@@ -79,7 +78,7 @@ spec:
             - {name: LOCAL_SERVICES_KEY, value: none}
             - name: OPENAI_ENDPOINT_API_KEY
               valueFrom:
-                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
+                secretKeyRef: {name: owi, key: OPENAI_ENDPOINT_API_KEY}
           envFrom:
             - secretRef: {name: hermes}
           ports:
@@ -127,37 +126,19 @@ spec:
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 512Mi}
 ---
-apiVersion: v1
-kind: Service
-metadata:
-  name: hermes
-  namespace: open-webui
-spec:
-  selector:
-    app: hermes
-  ports:
-    - name: api
-      port: 8642
-      targetPort: api
----
 # It reaches the models, the voice, pictures and the internet, but not the rest of the cluster or the LAN.
-# In the cluster, only Open WebUI may connect to it.
+# Nothing in the cluster may connect to it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: hermes
-  namespace: open-webui
+  namespace: owi
 spec:
   podSelector:
     matchLabels:
       app: hermes
   policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels: {app: open-webui}
-      ports:
-        - port: api
+  ingress: []
   egress:
     - to:
         - namespaceSelector:
