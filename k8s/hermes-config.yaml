@@ -41,8 +41,11 @@ stt:
     base_url: http://parakeet.open-webui:8080/v1
     api_key: none
     model: parakeet-ultra
+# Live calls. The plugin local-calls takes the place of ElevenLabs, and uses speech-to-speech.
 voice:
-  voice_chat_mode: chained
+  voice_chat_mode: elevenlabs-live
+  elevenlabs_live:
+    voice: male
 # Both work without an account. DuckDuckGo only searches, Keenable reads the pages.
 web:
   search_backend: ddgs
@@ -55,6 +58,7 @@ plugins:
     - delegation/default
     - hermes-mobile-app-connector
     - image_gen/openai
+    - local-calls
   disabled:
     - browser/browser_use
     - browser/browserbase

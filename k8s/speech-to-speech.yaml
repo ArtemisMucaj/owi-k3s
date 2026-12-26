@@ -1,4 +1,4 @@
-# Realtime calls in Open WebUI, with Hugging Face speech-to-speech.
+# Realtime calls in Open WebUI and Hermes, with Hugging Face speech-to-speech.
 #   - Notices when you start and stop talking (on the CPU), and lets you interrupt.
 #   - parakeet listens and speaks. A small, fast model of openai-endpoint makes small talk and
 #     passes real questions on to the model you chat with.
@@ -119,5 +119,8 @@ spec:
         - podSelector:
             matchLabels:
               app: open-webui
+        - podSelector:
+            matchLabels:
+              app: hermes
       ports:
         - port: http

@@ -20,7 +20,7 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) runs next to Open WebUI, to compare it with Rakazo. `./owi up` deploys it.
 
 - **In Open WebUI**: pick the model `hermes-agent`.
-- **Its own web app**: `./owi tailscale` serves it at `https://<machine>.<tailnet>.ts.net:8444`, or open `http://127.0.0.1:9120` on this machine. Sign in as `admin`, with the password from `grep AUTH_PASSWORD k8s/hermes.env | cut -d= -f2-`.
+- **Its own web app**: `./owi tailscale` serves it at `https://<machine>.<tailnet>.ts.net:8444`. Use this address on this machine too. Sign in as `admin`, with the password from `grep AUTH_PASSWORD k8s/hermes.env | cut -d= -f2-`.
 
 Good to know:
 
@@ -28,6 +28,7 @@ Good to know:
 - Its commands run in its own container. It reaches the internet, your models, the voice and pictures, but not the rest of the cluster or your network.
 - It has a desktop with a browser, that starts when needed and stops after 30 minutes.
 - Pictures, voice and dictation use the same local services as Open WebUI.
+- **Talk to Hermes** starts a live call, which you can interrupt. It uses the same service as the [realtime calls](#realtime-calls) of Open WebUI, one call at a time. Hermes calls it "ElevenLabs", but nothing goes there.
 - The desktop and voice are for its web app and phone app. As a model in Open WebUI, it has fewer tools.
 - Keep the plugin `dashboard_auth/basic` on: without it, nobody can sign in to the web app.
 - It has `gh`. To let it use GitHub, ask it to sign in.

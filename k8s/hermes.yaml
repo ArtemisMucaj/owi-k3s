@@ -48,6 +48,10 @@ spec:
               [ -e /opt/data/config.yaml ] || install -m 600 -o hermes -g hermes /config/config.yaml /opt/data/config.yaml
               # The browser of the previous container cannot remove its lock, and the next one would not start.
               rm -f /opt/data/bot-desktop/browser-profile/Singleton*
+              # The plugin for live calls, always the version of this repository.
+              plugin=/opt/data/plugins/local-calls
+              install -d -o hermes -g hermes /opt/data/plugins "$plugin"
+              install -m 644 -o hermes -g hermes /local-calls/plugin.yaml /local-calls/__init__.py "$plugin"
               chown hermes:hermes /opt/data
               chmod 700 /opt/data
           securityContext:
@@ -57,6 +61,7 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /opt/data}
             - {name: config, mountPath: /config, readOnly: true}
+            - {name: local-calls, mountPath: /local-calls, readOnly: true}
       containers:
         - name: hermes
           image: *image
@@ -103,6 +108,34 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {cpu: "2", memory: 3Gi}  # its desktop with a browser takes 1.1 to 1.5 GB
+        # Live calls: passes them on to speech-to-speech, for who is signed in to Hermes.
+        - name: local-calls
+          image: *image
+          command: [/opt/hermes/.venv/bin/python, /local-calls/relay.py]
+          env:
+            - name: HERMES_DASHBOARD_BASIC_AUTH_SECRET
+              valueFrom:
+                secretKeyRef: {name: hermes, key: HERMES_DASHBOARD_BASIC_AUTH_SECRET}
+          ports:
+            - name: local-calls
+              containerPort: 9121
+              hostIP: 127.0.0.1
+              hostPort: 9121
+          securityContext:
+            runAsUser: 10000
+            runAsGroup: 10000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: local-calls, mountPath: /local-calls, readOnly: true}
+          readinessProbe:
+            httpGet: {path: /health, port: local-calls}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -110,6 +143,9 @@ spec:
         - name: config
           configMap:
             name: hermes-config
+        - name: local-calls
+          configMap:
+            name: hermes-local-calls
         # For its browser; counts towards the memory limit.
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 512Mi}
@@ -159,6 +195,11 @@ spec:
             matchLabels: {app: openai-endpoint}
       ports:
         - port: 8787
+    - to:
+        - podSelector:
+            matchLabels: {app: speech-to-speech}
+      ports:
+        - port: 8765
     - to:
         - podSelector:
             matchLabels: {app: llama}
