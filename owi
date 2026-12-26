@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# owi: Open WebUI on k3s, with a local LLM on the GPU and per-user terminals.
+# owi: Hermes and Rakazo on k3s, with local models for chat, voice and pictures.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -10,7 +10,7 @@ SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
 IMAGES_IMAGE=images:local
 IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
-NS=open-webui
+NS=owi
 ENV_FILE=k8s/.env
 HERMES_ENV_FILE=k8s/hermes.env
 GH_VERSION=2.108.0  # for Hermes
@@ -23,13 +23,13 @@ Usage: $0 <command>
   install            (sudo) NVIDIA Container Toolkit + k3s, with Traefik on port 80 only
   build              build the openai-endpoint, speech-to-speech, parakeet and picture images and import them into k3s,
                      and download the models for pictures
-  up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
+  up                 apply everything (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
-  tailscale          serve Open WebUI on your tailnet at https://<machine>:8443, and Hermes at :8444
+  tailscale          serve Hermes on your tailnet at https://<machine>:8444
   status             show what's running
-  logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, parakeet, images,
-                     terminals, hermes, setup, rakazo-api, rakazo-worker or rakazo-web
+  logs <name>        follow logs: hermes, llama, openai-endpoint, speech-to-speech, parakeet, images,
+                     rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -147,30 +147,21 @@ set_env() {
   mv "$tmp" "$ENV_FILE"
 }
 
-# ask KEY PROMPT: prompts only if KEY has no value yet. Input is hidden except for the email.
+# ask KEY PROMPT: prompts only if KEY has no value yet. Input is hidden.
 ask() {
   has_env "$1" && return
   [[ -t 0 ]] || die "Set $1 in $ENV_FILE first."
-  local value again
-  if [[ $1 == *EMAIL ]]; then read -rp "$2: " value; else read -rsp "$2: " value && echo; fi
-  if [[ $1 == *PASSWORD ]]; then
-    read -rsp "Again: " again && echo
-    [[ $value == "$again" ]] || die "The two entries don't match."
-  fi
+  local value
+  read -rsp "$2: " value && echo
   [[ -n $value ]] || die "$1 is required."
   set_env "$1" "$value"
 }
 
 fill_env() {
   [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
-  local key
-  for key in WEBUI_SECRET_KEY MACHINES_API_KEY OPENAI_ENDPOINT_API_KEY; do
-    has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
-  done
+  has_env OPENAI_ENDPOINT_API_KEY || set_env OPENAI_ENDPOINT_API_KEY "$(openssl rand -hex 32)"
   generate_hermes_keys
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
-  ask OWI_ADMIN_EMAIL "Open WebUI admin email"
-  ask OWI_ADMIN_PASSWORD "Open WebUI admin password"
 }
 
 generate_hermes_keys() {
@@ -203,20 +194,15 @@ up() {
     die "Stop the old llama.cpp service first (k3s takes over its GPU and port):
   systemctl --user disable --now llama-server.service"
   fi
-  # Jobs can't be changed in place: re-create the setup job so it runs again.
-  kubectl -n "$NS" delete job setup --ignore-not-found
   kubectl apply -k k8s
-  kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
   # What clicks and types on its desktop. It stays on the volume.
   kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \
     'hermes computer-use status >/dev/null 2>&1 || hermes computer-use install'
   install_gh || echo "Could not install gh for Hermes. The rest works without it."
-  kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
-  kubectl -n "$NS" logs job/setup --tail=20
   rakazo_up
   echo
-  echo "Open WebUI: http://$(hostname -I | awk '{print $1}')"
+  echo "Hermes: http://127.0.0.1:9120 on this machine, or './owi tailscale' for the others"
 }
 
 # Rakazo, in the phases its k3s guide prescribes: foundation, migration, then the app.
@@ -256,7 +242,6 @@ login() {
 }
 
 tailscale_serve() {
-  sudo tailscale serve --bg --https=8443 http://127.0.0.1:80
   sudo tailscale serve --bg --https=8444 http://127.0.0.1:9120
   sudo tailscale serve --bg --https=8444 --set-path=/realtime http://127.0.0.1:9121  # the live calls of Hermes
   hermes_address
@@ -274,9 +259,7 @@ hermes_address() {
 }
 
 status() {
-  kubectl -n "$NS" get pods,svc,ingress
-  echo
-  kubectl -n open-webui-terminals get pods,pvc 2>/dev/null
+  kubectl -n "$NS" get pods,svc,pvc
   echo
   kubectl -n rakazo get pods 2>/dev/null
   kubectl -n rakazo-sandboxes get pods 2>/dev/null
@@ -284,10 +267,9 @@ status() {
 
 logs() {
   case "${1:-}" in
-    setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | images | terminals | hermes) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    hermes | llama | openai-endpoint | speech-to-speech | parakeet | images) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|images|terminals|hermes|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs hermes|llama|openai-endpoint|speech-to-speech|parakeet|images|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

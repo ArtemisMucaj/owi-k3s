@@ -18,11 +18,11 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote
 
-LLAMA_URL = "http://llama.open-webui:8080"
+LLAMA_URL = "http://llama.owi:8080"
 IMAGES_URL = "http://127.0.0.1:8368"
 PORT = 8080
 MODELS = {"data": [{"id": "sd-cpp-local", "object": "model", "owned_by": "local"}]}
-# Open WebUI gives up after 300 seconds, and a picture takes about 100.
+# Apps give up after a few minutes, and a picture takes about 100 seconds.
 WAIT_FOR_CHAT = 150
 DRAWING_TIMEOUT = 300
 START_TIMEOUT = 60

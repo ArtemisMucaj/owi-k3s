@@ -1,12 +1,12 @@
 # OpenAI-compatible API over your Mistral Vibe account and your Claude plan.
 #   - Vibe: sign in once with `owi login`. Claude: uses CLAUDE_CODE_OAUTH_TOKEN from k8s/.env.
-#   - Open WebUI and Rakazo: http://openai-endpoint.open-webui:8787/v1, with OPENAI_ENDPOINT_API_KEY from k8s/.env
+#   - Hermes and Rakazo: http://openai-endpoint.owi:8787/v1, with OPENAI_ENDPOINT_API_KEY from k8s/.env
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   # The name from earlier versions: a new one would lose the sign-in.
   name: vibe-router-home
-  namespace: open-webui
+  namespace: owi
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path
@@ -18,7 +18,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: openai-endpoint
-  namespace: open-webui
+  namespace: owi
   labels:
     app: openai-endpoint
 spec:
@@ -46,10 +46,10 @@ spec:
           env:
             - name: API_KEY
               valueFrom:
-                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
+                secretKeyRef: {name: owi, key: OPENAI_ENDPOINT_API_KEY}
             - name: CLAUDE_CODE_OAUTH_TOKEN
               valueFrom:
-                secretKeyRef: {name: open-webui, key: CLAUDE_CODE_OAUTH_TOKEN}
+                secretKeyRef: {name: owi, key: CLAUDE_CODE_OAUTH_TOKEN}
           ports:
             - name: http
               containerPort: 8787
@@ -85,7 +85,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: openai-endpoint
-  namespace: open-webui
+  namespace: owi
 spec:
   selector:
     app: openai-endpoint

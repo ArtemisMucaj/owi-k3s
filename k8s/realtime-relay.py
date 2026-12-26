@@ -1,7 +1,7 @@
 """Starts speech-to-speech, and lets the live calls of Hermes in.
 
 speech-to-speech asks for no key, so a browser goes through here: it needs a pass, which Hermes gives
-to who is signed in (hermes-realtime/__init__.py). Open WebUI does not need this.
+to who is signed in (hermes-realtime/__init__.py).
 """
 import asyncio
 import hashlib

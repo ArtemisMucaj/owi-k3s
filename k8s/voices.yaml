@@ -1,4 +1,4 @@
-# The voices you can choose in Open WebUI and Hermes. `./owi up` applies a change.
+# The voices you can choose in Hermes. `./owi up` applies a change.
 # Each has a speaker per language, as engine/speaker, because most speakers have an accent in the other language.
 #   neutts: louis (French), amelia (English). The fastest.
 #   pocket: estelle (French); alba, anna, azelma, charles, eponine, eve, fantine, george, jane, marius, mary, michael,
