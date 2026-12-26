@@ -31,7 +31,7 @@ def public_url():
 
 def settings(voice):
     section = voice.get("elevenlabs_live")
-    return {"voice": "male", **(section if isinstance(section, dict) else {})}
+    return {"voice": "female", **(section if isinstance(section, dict) else {})}
 
 
 def status(voice):

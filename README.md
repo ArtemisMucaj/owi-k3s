@@ -28,7 +28,7 @@ Good to know:
 - Its commands run in its own container. It reaches the internet, your models, the voice and pictures, but not the rest of the cluster or your network.
 - It has a desktop with a browser, that starts when needed and stops after 30 minutes.
 - Pictures, voice and dictation use the same local services as Open WebUI.
-- **Talk to Hermes** starts a live call, which you can interrupt. It uses the same service as the [realtime calls](#realtime-calls) of Open WebUI, one call at a time. Hermes calls it "ElevenLabs", but nothing goes there.
+- **Talk to Hermes** in the web app starts a live call, which you can interrupt. The phone app takes turns instead. It uses the same service as the [realtime calls](#realtime-calls) of Open WebUI, one call at a time. Hermes calls it "ElevenLabs", but nothing goes there.
 - The desktop and voice are for its web app and phone app. As a model in Open WebUI, it has fewer tools.
 - Keep the plugin `dashboard_auth/basic` on: without it, nobody can sign in to the web app.
 - It has `gh`. To let it use GitHub, ask it to sign in.
