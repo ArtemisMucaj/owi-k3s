@@ -16,13 +16,16 @@ IN_WORDS = {"en": english_text.only_words, "fr": french_text.only_words}
 
 
 class PocketSpeaker:
-    def __init__(self, model_path, threads):
+    def __init__(self, model_path, people, threads):
         torch.set_num_threads(threads)
         self.path = Path(model_path)
         self.voices = sorted(file.stem for file in (self.path / "english" / "embeddings").glob("*.safetensors"))
         self.models = {language: load(self.path / name, name) for language, name in LANGUAGES.items()}
         self.states = {}
         self.one_at_a_time = threading.Lock()
+        for name, language in people:
+            if name in self.voices:
+                self.state(name, language)  # the first use of a voice is slower
 
     def speak(self, text, voice, language):
         """16-bit mono samples, as they are made."""

@@ -1,6 +1,6 @@
 # The voices you can choose in Open WebUI and Hermes. `./owi up` applies a change.
 # Each has a speaker per language, as engine/speaker, because most speakers have an accent in the other language.
-#   neutts: amelia, oscar (English), camille, louis (French). The fastest.
+#   neutts: louis (French), amelia (English). The fastest.
 #   pocket: estelle (French); alba, anna, azelma, charles, eponine, eve, fantine, george, jane, marius, mary, michael,
 #           paul, vera... (English). Samples: https://kyutai.org/pocket-tts
 # An engine that no voice uses is not loaded: that saves about 1 GB of memory for pocket.
