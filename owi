@@ -180,7 +180,7 @@ fill_hermes_env() {
 # For Hermes, whose image has no gh. It stays on the volume. Signing in to GitHub is up to you, in Hermes.
 install_gh() {
   kubectl -n "$NS" exec deployment/hermes -c hermes -- \
-    setpriv --reuid=hermes --regid=hermes --init-groups sh -euc '
+    setpriv --reuid=hermes --regid=hermes --init-groups env HOME=/opt/data/home sh -euc '
       bin=/opt/data/.local/bin/gh
       if "$bin" --version 2>/dev/null | grep -qF "gh version $1 "; then exit; fi
       dir=$(mktemp -d)
