@@ -1,5 +1,5 @@
-# Speech, in calls, for dictation and for reading aloud. Parakeet listens and NeuTTS speaks,
-# both on the CPU.
+# Speech, in calls, for dictation and for reading aloud. Parakeet listens, NeuTTS or Pocket TTS speaks,
+# all on the CPU.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
