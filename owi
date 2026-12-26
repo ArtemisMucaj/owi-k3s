@@ -252,15 +252,21 @@ login() {
 }
 
 tailscale_serve() {
-  tailscale serve --bg --https=8443 http://127.0.0.1:80
-  tailscale serve --bg --https=8444 http://127.0.0.1:9120
-  tailscale serve --bg --https=8444 --set-path=/local-calls http://127.0.0.1:9121  # its live calls
-  # Without its address, Hermes refuses changes that come from there.
-  local name
-  name=$(tailscale status --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
-  kubectl -n "$NS" exec deployment/hermes -c hermes -- hermes config set webapp.public_url "https://$name:8444"
-  kubectl -n "$NS" rollout restart deployment/hermes
+  sudo tailscale serve --bg --https=8443 http://127.0.0.1:80
+  sudo tailscale serve --bg --https=8444 http://127.0.0.1:9120
+  sudo tailscale serve --bg --https=8444 --set-path=/local-calls http://127.0.0.1:9121  # the live calls of Hermes
+  hermes_address
   tailscale serve status
+}
+
+# Without its public address, Hermes refuses changes that come from there, and has no live calls.
+hermes_address() {
+  local url
+  url=$(tailscale status --json | python3 -c 'import json, sys; print("https://" + json.load(sys.stdin)["Self"]["DNSName"].rstrip(".") + ":8444")')
+  [[ $(kubectl -n "$NS" exec deployment/hermes -c hermes -- hermes config get webapp.public_url 2>/dev/null) != "$url" ]] || return 0
+  kubectl -n "$NS" exec deployment/hermes -c hermes -- hermes config set webapp.public_url "$url"
+  kubectl -n "$NS" rollout restart deployment/hermes
+  kubectl -n "$NS" rollout status deployment/hermes --timeout=5m
 }
 
 status() {
