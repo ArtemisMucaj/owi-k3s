@@ -71,7 +71,7 @@ Good to know:
 - It speaks French and English, and picks the language of each sentence from its words.
 - There are two voices, `female` and `male`. Choose one in **Admin Panel → Settings → Audio**.
 - `k8s/voices.yaml` says who speaks for each of them, in French and in English, and with which engine. Change it, or add voices, then run `./owi up`.
-- You can also set one of those people as the voice, by name, for both languages. Most have an accent in one of the two.
+- Each sentence is always spoken by someone of its language. If a voice has nobody for it, the first one in the file that does takes over.
 
 ### Realtime calls
 
