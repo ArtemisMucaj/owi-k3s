@@ -1,7 +1,7 @@
 # Hermes's first settings. Copied to its volume only if there are none yet: after that, change them in Hermes.
 model:
   provider: custom:openai-endpoint
-  default: claude-sonnet
+  default: claude-opus
   context_length: 200000
 providers:
   openai-endpoint:
@@ -41,3 +41,114 @@ stt:
     base_url: http://parakeet.open-webui:8080/v1
     api_key: none
     model: parakeet-ultra
+voice:
+  voice_chat_mode: chained
+# Both work without an account. DuckDuckGo only searches, Keenable reads the pages.
+web:
+  search_backend: ddgs
+  extract_backend: keenable
+# Only what is used here. `hermes plugins enable <name>` brings one back.
+# dashboard_auth/basic is the sign-in of the web app, delegation/default runs the subagents.
+plugins:
+  enabled:
+    - dashboard_auth/basic
+    - delegation/default
+    - hermes-mobile-app-connector
+    - image_gen/openai
+  disabled:
+    - browser/browser_use
+    - browser/browserbase
+    - browser/firecrawl
+    - dashboard_auth/drain
+    - dashboard_auth/nous
+    - dashboard_auth/self_hosted
+    - dashboard_auth/session_token
+    - google
+    - image_gen/deepinfra
+    - image_gen/fal
+    - image_gen/krea
+    - image_gen/meta-ai
+    - image_gen/openai-codex
+    - image_gen/openrouter
+    - image_gen/xai
+    - platforms/a2a
+    - platforms/bluebubbles
+    - platforms/buzz
+    - platforms/discord
+    - platforms/email
+    - platforms/google_chat
+    - platforms/irc
+    - platforms/line
+    - platforms/matrix
+    - platforms/mattermost
+    - platforms/ntfy
+    - platforms/photon
+    - platforms/raft
+    - platforms/signal
+    - platforms/simplex
+    - platforms/slack
+    - platforms/sms
+    - platforms/teams
+    - platforms/telegram
+    - platforms/whatsapp
+    - platforms/whatsapp_cloud
+    - qqbot
+    - video_gen/deepinfra
+    - video_gen/fal
+    - video_gen/openrouter
+    - video_gen/xai
+    - web/brave_free
+    - web/exa
+    - web/firecrawl
+    - web/openai_native
+    - web/parallel
+    - web/perplexity
+    - web/searxng
+    - web/tavily
+    - web/xai
+    - weixin
+# Hermes installs its default plugins, except those listed here. The one for the phone app is wanted.
+_default_plugins_installed:
+  - google
+  - qqbot
+  - weixin
+# Kept: hermes-agent, computer-use, pdf, microsoft-office, grounded-citations and blocked-page-recovery.
+skills:
+  disabled:
+    - apple-notes
+    - apple-reminders
+    - architecture-diagram
+    - arxiv
+    - ascii-video
+    - baoyu-infographic
+    - claude-code
+    - claude-design
+    - codebase-inspection
+    - codex
+    - competitor-news-monitor
+    - document-to-action-items
+    - dogfood
+    - email-inbox-triage
+    - findmy
+    - github
+    - himalaya
+    - humanizer
+    - imessage
+    - manim-video
+    - maps
+    - meeting-action-items
+    - obsidian
+    - p5js
+    - popular-web-designs
+    - product-price-monitor
+    - requesting-code-review
+    - sdlc-review
+    - simplify-code
+    - songwriting-and-ai-music
+    - spike
+    - systematic-debugging
+    - teams-meeting-pipeline
+    - test-driven-development
+    - weekly-review-planning
+    - xurl
+    - youtube-content

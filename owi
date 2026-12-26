@@ -187,6 +187,9 @@ up() {
   kubectl apply -k k8s
   kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
+  # What clicks and types on its desktop. It stays on the volume.
+  kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \
+    'hermes computer-use status >/dev/null 2>&1 || hermes computer-use install'
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
   kubectl -n "$NS" logs job/setup --tail=20
   rakazo_up

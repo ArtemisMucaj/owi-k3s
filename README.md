@@ -24,13 +24,14 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 
 Good to know:
 
-- It uses `claude-sonnet`, on your Claude plan. Each request starts with about 17,000 tokens of its own instructions and tools.
+- It uses `claude-opus`, on your Claude plan. Each request starts with about 16,000 tokens of its own instructions and tools.
 - Its commands run in its own container. It reaches the internet, your models, the voice and pictures, but not the rest of the cluster or your network.
-- It has a desktop with a browser, that starts when needed and stops after 30 minutes. For clicks and typing, install the driver once: `kubectl -n open-webui exec deploy/hermes -c hermes -- hermes computer-use install`.
+- It has a desktop with a browser, that starts when needed and stops after 30 minutes.
 - Pictures, voice and dictation use the same local services as Open WebUI.
 - The desktop and voice are for its web app and phone app. As a model in Open WebUI, it has fewer tools.
 - Keep the plugin `dashboard_auth/basic` on: without it, nobody can sign in to the web app.
-- `k8s/hermes-config.yaml` is only used for the first start. After that, change the settings in Hermes.
+- Only the plugins and skills in use are on. `hermes plugins enable <name>` brings one back.
+- `k8s/hermes-config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
 
 ## Mistral Vibe and Claude
 
