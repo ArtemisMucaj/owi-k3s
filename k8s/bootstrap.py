@@ -1,7 +1,7 @@
 """Set up Open WebUI after `owi up` (runs as the `setup` Kubernetes Job).
 
 Waits for Open WebUI, signs in as the admin (Open WebUI creates that account on first start
-from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint, the voice, realtime calls,
+from WEBUI_ADMIN_*), then registers llama.cpp, openai-endpoint, Hermes, the voice, realtime calls,
 pictures and the per-user terminals.
 Standard library only. Connections are merged, so ones added by hand in the UI are kept.
 """
@@ -15,6 +15,7 @@ import urllib.request
 URL = "http://open-webui"
 LLAMA_URL = "http://llama.open-webui:8080/v1"
 OPENAI_ENDPOINT_URL = "http://openai-endpoint.open-webui:8787/v1"
+HERMES_URL = "http://hermes.open-webui:8642/v1"
 SPEECH_TO_SPEECH_URL = "http://speech-to-speech.open-webui:8765/v1"
 PARAKEET_URL = "http://parakeet.open-webui:8080/v1"
 LISTENING_MODEL = "parakeet-ultra"
@@ -223,6 +224,7 @@ def main():
     token = sign_in()
     register_models(token, "llama.cpp", LLAMA_URL, "none", "local")
     register_models(token, "openai-endpoint", OPENAI_ENDPOINT_URL, os.environ["OPENAI_ENDPOINT_API_KEY"], "external")
+    register_models(token, "Hermes", HERMES_URL, os.environ["HERMES_API_KEY"], "external")
     remove_claude_function(token)
     register_voice(token)
     register_calls(token)

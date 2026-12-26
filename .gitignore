@@ -1,4 +1,5 @@
 k8s/.env
+k8s/hermes.env
 __pycache__/
 .openai-endpoint-image-id
 .speech-to-speech-image-id

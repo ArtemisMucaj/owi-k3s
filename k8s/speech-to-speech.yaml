@@ -1,4 +1,4 @@
-# Realtime calls in Open WebUI, with Hugging Face speech-to-speech.
+# Realtime calls in Open WebUI and Hermes, with Hugging Face speech-to-speech.
 #   - Notices when you start and stop talking (on the CPU), and lets you interrupt.
 #   - parakeet listens and speaks. A small, fast model of openai-endpoint makes small talk and
 #     passes real questions on to the model you chat with.
@@ -12,6 +12,8 @@ metadata:
     app: speech-to-speech
 spec:
   replicas: 1
+  strategy:
+    type: Recreate  # the host port can only be bound once
   selector:
     matchLabels:
       app: speech-to-speech
@@ -29,6 +31,8 @@ spec:
         - name: speech-to-speech
           image: speech-to-speech:local
           imagePullPolicy: Never
+          # The relay starts it, and lets the live calls of Hermes in on port 9121.
+          command: [python, /realtime/relay.py]
           args:
             - speech-to-speech
             - serve
@@ -59,11 +63,19 @@ spec:
             - name: OPENAI_API_KEY
               valueFrom:
                 secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
+            - name: REALTIME_KEY
+              valueFrom:
+                secretKeyRef: {name: hermes, key: REALTIME_KEY}
             - name: HOME
               value: /tmp
           ports:
             - name: http
               containerPort: 8765
+            - name: relay
+              containerPort: 9121
+              # Only this machine, for `tailscale serve`.
+              hostIP: 127.0.0.1
+              hostPort: 9121
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -71,6 +83,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: relay
+              mountPath: /realtime
+              readOnly: true
           # It only listens once everything is loaded.
           startupProbe:
             tcpSocket: {port: http}
@@ -87,6 +102,9 @@ spec:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {memory: 2Gi}
       volumes:
+        - name: relay
+          configMap:
+            name: realtime-relay
         - name: tmp
           emptyDir: {}
 ---

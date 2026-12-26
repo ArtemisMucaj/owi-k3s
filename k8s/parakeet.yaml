@@ -71,7 +71,7 @@ spec:
       port: 8080
       targetPort: http
 ---
-# It asks for no key, so only Open WebUI and speech-to-speech may reach it.
+# It asks for no key, so only Open WebUI, Hermes and speech-to-speech may reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -87,6 +87,9 @@ spec:
         - podSelector:
             matchLabels:
               app: open-webui
+        - podSelector:
+            matchLabels:
+              app: hermes
         - podSelector:
             matchLabels:
               app: speech-to-speech

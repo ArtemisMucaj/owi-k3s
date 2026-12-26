@@ -12,6 +12,9 @@ IMAGES_IMAGE=images:local
 IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
 NS=open-webui
 ENV_FILE=k8s/.env
+HERMES_ENV_FILE=k8s/hermes.env
+GH_VERSION=2.108.0  # for Hermes
+GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 
 usage() {
   cat <<EOF
@@ -23,10 +26,10 @@ Usage: $0 <command>
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
-  tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
+  tailscale          serve Open WebUI on your tailnet at https://<machine>:8443, and Hermes at :8444
   status             show what's running
   logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, parakeet, images,
-                     terminals, setup, rakazo-api, rakazo-worker or rakazo-web
+                     terminals, hermes, setup, rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -160,9 +163,33 @@ fill_env() {
   for key in WEBUI_SECRET_KEY MACHINES_API_KEY OPENAI_ENDPOINT_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
+  generate_hermes_keys
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
   ask OWI_ADMIN_EMAIL "Open WebUI admin email"
   ask OWI_ADMIN_PASSWORD "Open WebUI admin password"
+}
+
+generate_hermes_keys() {
+  local ENV_FILE=$HERMES_ENV_FILE key
+  [[ -f $ENV_FILE ]] || { cp k8s/hermes.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
+  for key in API_SERVER_KEY HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET REALTIME_KEY; do
+    has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
+  done
+}
+
+# For Hermes, whose image has no gh. It stays on the volume. Signing in to GitHub is up to you, in Hermes.
+install_gh() {
+  kubectl -n "$NS" exec deployment/hermes -c hermes -- \
+    setpriv --reuid=hermes --regid=hermes --init-groups env HOME=/opt/data/home sh -euc '
+      bin=/opt/data/.local/bin/gh
+      if "$bin" --version 2>/dev/null | grep -qF "gh version $1 "; then exit; fi
+      dir=$(mktemp -d)
+      trap "rm -rf $dir" EXIT
+      curl -fsSL -o "$dir/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$1/gh_$1_linux_amd64.tar.gz"
+      echo "$2  $dir/gh.tar.gz" | sha256sum -c --quiet
+      tar -xzf "$dir/gh.tar.gz" -C "$dir"
+      install -D "$dir/gh_$1_linux_amd64/bin/gh" "$bin"
+      echo "Installed gh $1 for Hermes."' sh "$GH_VERSION" "$GH_SHA256"
 }
 
 up() {
@@ -176,6 +203,11 @@ up() {
   kubectl -n "$NS" delete job setup --ignore-not-found
   kubectl apply -k k8s
   kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
+  kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
+  # What clicks and types on its desktop. It stays on the volume.
+  kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \
+    'hermes computer-use status >/dev/null 2>&1 || hermes computer-use install'
+  install_gh || echo "Could not install gh for Hermes. The rest works without it."
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
   kubectl -n "$NS" logs job/setup --tail=20
   rakazo_up
@@ -220,8 +252,21 @@ login() {
 }
 
 tailscale_serve() {
-  tailscale serve --bg --https=8443 http://127.0.0.1:80
+  sudo tailscale serve --bg --https=8443 http://127.0.0.1:80
+  sudo tailscale serve --bg --https=8444 http://127.0.0.1:9120
+  sudo tailscale serve --bg --https=8444 --set-path=/realtime http://127.0.0.1:9121  # the live calls of Hermes
+  hermes_address
   tailscale serve status
+}
+
+# Without its public address, Hermes refuses changes that come from there, and has no live calls.
+hermes_address() {
+  local url
+  url=$(tailscale status --json | python3 -c 'import json, sys; print("https://" + json.load(sys.stdin)["Self"]["DNSName"].rstrip(".") + ":8444")')
+  [[ $(kubectl -n "$NS" exec deployment/hermes -c hermes -- hermes config get webapp.public_url 2>/dev/null) != "$url" ]] || return 0
+  kubectl -n "$NS" exec deployment/hermes -c hermes -- hermes config set webapp.public_url "$url"
+  kubectl -n "$NS" rollout restart deployment/hermes
+  kubectl -n "$NS" rollout status deployment/hermes --timeout=5m
 }
 
 status() {
@@ -236,9 +281,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | images | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | images | terminals | hermes) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|images|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|images|terminals|hermes|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

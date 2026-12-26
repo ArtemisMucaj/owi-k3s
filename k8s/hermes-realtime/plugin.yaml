@@ -1,0 +1,3 @@
+name: realtime
+version: "1.0.0"
+description: "Live calls with the speech-to-speech service of this cluster, instead of ElevenLabs."
