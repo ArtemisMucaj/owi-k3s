@@ -41,6 +41,9 @@ spec:
             - name: voices
               mountPath: /config
               readOnly: true
+            - name: models
+              mountPath: /opt/models
+              readOnly: true
           # It only listens once the models are loaded.
           startupProbe:
             httpGet: {path: /health, port: http}
@@ -63,6 +66,10 @@ spec:
         - name: voices
           configMap:
             name: voices
+        - name: models
+          hostPath:
+            path: /home/amucaj/.cache/voice-models  # filled by `owi build`
+            type: Directory
 ---
 apiVersion: v1
 kind: Service
