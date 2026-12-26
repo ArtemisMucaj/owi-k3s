@@ -4,7 +4,6 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 K3S_VERSION="${K3S_VERSION:-v1.37.3+k3s1}"
-OPENAI_ENDPOINT_REF="${OPENAI_ENDPOINT_REF:-main}"
 OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
 SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
@@ -63,11 +62,7 @@ install() {
 }
 
 build() {
-  # Pin the exact commit, so that a new one means a rebuild.
-  local commit
-  commit=$(commit_of mistral-openai-rs "$OPENAI_ENDPOINT_REF")
-  echo "openai-endpoint: $OPENAI_ENDPOINT_REF ($commit)"
-  docker build -t "$OPENAI_ENDPOINT_IMAGE" --build-arg OPENAI_ENDPOINT_COMMIT="$commit" openai-endpoint/
+  docker build -t "$OPENAI_ENDPOINT_IMAGE" openai-endpoint/
   import "$OPENAI_ENDPOINT_IMAGE" .openai-endpoint-image-id openai-endpoint
   docker build -t "$SPEECH_TO_SPEECH_IMAGE" speech-to-speech/
   import "$SPEECH_TO_SPEECH_IMAGE" .speech-to-speech-image-id speech-to-speech
@@ -109,13 +104,6 @@ download_image_models() {
     || die "Could not download the decoder of FLUX.3 Klein. It needs a Hugging Face account:
   1. Accept its terms: https://huggingface.co/black-forest-labs/flux-3-image-klein
   2. Sign in with a read token: hf auth login"
-}
-
-# commit_of REPO REF: the commit a branch or tag points to, or REF itself.
-commit_of() {
-  local commit
-  commit=$(git ls-remote "https://github.com/ArtemisMucaj/$1.git" "$2" | awk 'NR==1{print $1}')
-  echo "${commit:-$2}"
 }
 
 # import IMAGE ID_FILE DEPLOYMENT: the import copies the whole image and the

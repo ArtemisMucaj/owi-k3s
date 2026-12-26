@@ -1,9 +1,10 @@
 # Hugging Face speech-to-speech, for owi: realtime calls, with the models served by llama and openai-endpoint.
-FROM python:3.13-slim-trixie
-RUN apt-get update -q && apt-get install -y -q --no-install-recommends ca-certificates git libportaudio2 \
- && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir uv==0.14.0
+FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
+RUN apk add --no-cache python-3.13 uv git libgomp libportaudio2 libstdc++ \
+      py3.13-cffi py3.13-huggingface-hub py3.13-nltk py3.13-pydantic py3.13-pyyaml py3.13-regex py3.13-requests \
+      py3.13-safetensors py3.13-starlette py3.13-tokenizers py3.13-uvicorn py3.13-websockets
 ENV UV_SYSTEM_PYTHON=1 UV_NO_CACHE=1
+# What Wolfi does not have, or not in the right version.
 RUN uv pip install torch==2.11.0+cpu --index-url https://download.pytorch.org/whl/cpu
 # Leave out CUDA and what only matters when it runs the speech models itself.
 RUN printf '%s\n' faster-qwen3-tts nano-parakeet librosa torchaudio > /tmp/excludes.txt \
@@ -19,6 +20,6 @@ RUN git clone -q --depth 1 --branch v6.3 https://github.com/snakers4/silero-vad 
  && python -c "from speech_to_speech.VAD.smart_turn import SmartTurnAnalyzer; SmartTurnAnalyzer()"
 ENV HF_HUB_OFFLINE=1
 
-RUN useradd --uid 1000 --create-home speech
+RUN adduser -D -u 1000 speech
 USER 1000
 CMD ["speech-to-speech", "serve", "--host", "0.0.0.0"]
