@@ -163,13 +163,13 @@ fill_env() {
   for key in WEBUI_SECRET_KEY MACHINES_API_KEY OPENAI_ENDPOINT_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
-  fill_hermes_env
+  generate_hermes_keys
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
   ask OWI_ADMIN_EMAIL "Open WebUI admin email"
   ask OWI_ADMIN_PASSWORD "Open WebUI admin password"
 }
 
-fill_hermes_env() {
+generate_hermes_keys() {
   local ENV_FILE=$HERMES_ENV_FILE key
   [[ -f $ENV_FILE ]] || { cp k8s/hermes.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   for key in API_SERVER_KEY HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET REALTIME_KEY; do
