@@ -15,6 +15,19 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 
 [Rakazo](https://github.com/elie222/rakazo) can run alongside it: fill in `k8s/rakazo/*.env` (see the `.example` files) and `./owi up` deploys it as Rakazo's own k3s guide describes, computers included.
 
+## Hermes
+
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) runs next to Open WebUI, to compare it with Rakazo. `./owi up` deploys it.
+
+- **In Open WebUI**: pick the model `hermes-agent`.
+- **Its own web app**: `./owi tailscale` serves it at `https://<machine>.<tailnet>.ts.net:8444`, or open `http://127.0.0.1:9120` on this machine. Sign in as `admin`, with the password from `grep AUTH_PASSWORD k8s/hermes.env | cut -d= -f2-`.
+
+Good to know:
+
+- It uses `claude-sonnet`, on your Claude plan. Each request starts with about 17,000 tokens of its own instructions and tools.
+- Its commands run in its own container. It reaches the internet and your models, but not the rest of the cluster or your network.
+- `k8s/hermes-config.yaml` is only used for the first start. After that, change the settings in Hermes.
+
 ## Mistral Vibe and Claude
 
 `openai-endpoint` serves the models of both accounts, to Open WebUI and Rakazo:

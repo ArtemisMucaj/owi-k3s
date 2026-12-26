@@ -1,0 +1,18 @@
+# Hermes's first settings. Copied to its volume only if there are none yet: after that, change them in Hermes.
+model:
+  provider: custom:openai-endpoint
+  default: claude-sonnet
+  context_length: 200000
+providers:
+  openai-endpoint:
+    api: http://openai-endpoint.open-webui:8787/v1
+    key_env: OPENAI_ENDPOINT_API_KEY
+    transport: chat_completions
+  # Hermes needs 64,000 tokens of context, so not every local model works.
+  llama:
+    api: http://llama.open-webui:8080/v1
+    transport: chat_completions
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9120

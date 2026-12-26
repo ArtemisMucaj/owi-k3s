@@ -12,6 +12,7 @@ IMAGES_IMAGE=images:local
 IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
 NS=open-webui
 ENV_FILE=k8s/.env
+HERMES_ENV_FILE=k8s/hermes.env
 
 usage() {
   cat <<EOF
@@ -23,10 +24,10 @@ Usage: $0 <command>
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
-  tailscale          serve Open WebUI on your tailnet at https://<machine>:8443
+  tailscale          serve Open WebUI on your tailnet at https://<machine>:8443, and Hermes at :8444
   status             show what's running
   logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, parakeet, images,
-                     terminals, setup, rakazo-api, rakazo-worker or rakazo-web
+                     terminals, hermes, setup, rakazo-api, rakazo-worker or rakazo-web
 EOF
 }
 
@@ -160,9 +161,18 @@ fill_env() {
   for key in WEBUI_SECRET_KEY MACHINES_API_KEY OPENAI_ENDPOINT_API_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
+  fill_hermes_env
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
   ask OWI_ADMIN_EMAIL "Open WebUI admin email"
   ask OWI_ADMIN_PASSWORD "Open WebUI admin password"
+}
+
+fill_hermes_env() {
+  local ENV_FILE=$HERMES_ENV_FILE key
+  [[ -f $ENV_FILE ]] || { cp k8s/hermes.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
+  for key in API_SERVER_KEY HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET; do
+    has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
+  done
 }
 
 up() {
@@ -176,6 +186,7 @@ up() {
   kubectl -n "$NS" delete job setup --ignore-not-found
   kubectl apply -k k8s
   kubectl -n "$NS" rollout status deployment/open-webui --timeout=15m
+  kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
   kubectl -n "$NS" logs job/setup --tail=20
   rakazo_up
@@ -221,6 +232,7 @@ login() {
 
 tailscale_serve() {
   tailscale serve --bg --https=8443 http://127.0.0.1:80
+  tailscale serve --bg --https=8444 http://127.0.0.1:9120
   tailscale serve status
 }
 
@@ -236,9 +248,9 @@ status() {
 logs() {
   case "${1:-}" in
     setup) kubectl -n "$NS" logs -f job/setup ;;
-    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | images | terminals) kubectl -n "$NS" logs -f "deployment/$1" ;;
+    open-webui | llama | openai-endpoint | speech-to-speech | parakeet | images | terminals | hermes) kubectl -n "$NS" logs -f "deployment/$1" ;;
     rakazo-api | rakazo-worker | rakazo-web) kubectl -n rakazo logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|images|terminals|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
+    *) die "Usage: $0 logs open-webui|llama|openai-endpoint|speech-to-speech|parakeet|images|terminals|hermes|setup|rakazo-api|rakazo-worker|rakazo-web" ;;
   esac
 }
 

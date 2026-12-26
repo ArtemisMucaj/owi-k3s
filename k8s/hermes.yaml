@@ -1,0 +1,160 @@
+# Hermes Agent (github.com/NousResearch/hermes-agent), to compare with Rakazo.
+#   - Open WebUI: the model "hermes-agent", from http://hermes.open-webui:8642/v1
+#   - Its own web app: http://127.0.0.1:9120 on this machine, or `owi tailscale`
+# Its commands run in this pod, which is what keeps them away from the rest of the machine.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-data
+  namespace: open-webui
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: open-webui
+  labels:
+    app: hermes
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # two gateways must never share the data
+  selector:
+    matchLabels:
+      app: hermes
+  template:
+    metadata:
+      labels:
+        app: hermes
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: config
+          image: &image docker.io/nousresearch/hermes-agent:v1.1.1@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
+          command: [sh, -c, "[ -e /opt/data/config.yaml ] || install -m 600 /config/config.yaml /opt/data/config.yaml"]
+          securityContext:
+            runAsUser: 10000
+            runAsGroup: 10000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /opt/data}
+            - {name: config, mountPath: /config, readOnly: true}
+      containers:
+        - name: hermes
+          image: *image
+          args: [gateway, run]
+          env:
+            - {name: API_SERVER_ENABLED, value: "true"}
+            - {name: API_SERVER_HOST, value: 0.0.0.0}
+            - {name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME, value: admin}
+            - name: OPENAI_ENDPOINT_API_KEY
+              valueFrom:
+                secretKeyRef: {name: open-webui, key: OPENAI_ENDPOINT_API_KEY}
+          envFrom:
+            - secretRef: {name: hermes}
+          ports:
+            - name: api
+              containerPort: 8642
+            - name: webapp
+              containerPort: 9120
+              # Only this machine, not the LAN.
+              hostIP: 127.0.0.1
+              hostPort: 9120
+          # Its init starts as root to prepare the volume, then runs Hermes as user 10000.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+          volumeMounts:
+            - {name: data, mountPath: /opt/data}
+            - {name: shm, mountPath: /dev/shm}
+          startupProbe:
+            httpGet: {path: /health, port: api}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: api}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: api}
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: hermes-data
+        - name: config
+          configMap:
+            name: hermes-config
+        # For its browser; counts towards the memory limit.
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes
+  namespace: open-webui
+spec:
+  selector:
+    app: hermes
+  ports:
+    - name: api
+      port: 8642
+      targetPort: api
+---
+# It reaches the models and the internet, but not the rest of the cluster or the LAN.
+# In the cluster, only Open WebUI may connect to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hermes
+  namespace: open-webui
+spec:
+  podSelector:
+    matchLabels:
+      app: hermes
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: open-webui}
+      ports:
+        - port: api
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels: {app: openai-endpoint}
+      ports:
+        - port: 8787
+    - to:
+        - podSelector:
+            matchLabels: {app: llama}
+      ports:
+        - port: 8080
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
