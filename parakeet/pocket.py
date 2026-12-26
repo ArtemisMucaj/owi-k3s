@@ -1,6 +1,5 @@
 """Turns text into speech, with Pocket TTS. Each of its voices speaks both languages."""
 import tempfile
-import threading
 from pathlib import Path
 
 import pocket_tts
@@ -10,6 +9,7 @@ import yaml
 import english_text
 import french_text
 from speak import silence, to_pcm
+from turns import Turns
 
 LANGUAGES = {"en": "english", "fr": "french"}
 IN_WORDS = {"en": english_text.only_words, "fr": french_text.only_words}
@@ -22,7 +22,7 @@ class PocketSpeaker:
         self.voices = sorted(file.stem for file in (self.path / "english" / "embeddings").glob("*.safetensors"))
         self.models = {language: load(self.path / name, name) for language, name in LANGUAGES.items()}
         self.states = {}
-        self.one_at_a_time = threading.Lock()
+        self.turns = Turns()
         for name, language in people:
             if name in self.voices:
                 self.state(name, language)  # the first use of a voice is slower
@@ -33,7 +33,7 @@ class PocketSpeaker:
         if not any(character.isalnum() for character in text):
             yield silence(0.1)  # callers take no audio at all for a failure
             return
-        with self.one_at_a_time:
+        with self.turns.take(len(text)):
             for chunk in self.models[language].generate_audio_stream(self.state(voice, language), text):
                 yield to_pcm(chunk.numpy())
 
@@ -53,4 +53,5 @@ def load(folder, name):
     with tempfile.NamedTemporaryFile("w", suffix=".yaml") as file:
         yaml.safe_dump(settings, file)
         file.flush()
-        return pocket_tts.TTSModel.load_model(config=file.name)
+        # Half the memory and 1.5 times the speed. With torchao installed, it is slower than without.
+        return pocket_tts.TTSModel.load_model(config=file.name, quantize=True)
