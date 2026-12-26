@@ -7,10 +7,12 @@ import pocket_tts
 import torch
 import yaml
 
-from french_text import only_words
+import english_text
+import french_text
 from speak import silence, to_pcm
 
 LANGUAGES = {"en": "english", "fr": "french"}
+IN_WORDS = {"en": english_text.only_words, "fr": french_text.only_words}
 
 
 class PocketSpeaker:
@@ -24,8 +26,7 @@ class PocketSpeaker:
 
     def speak(self, text, voice, language):
         """16-bit mono samples, as they are made."""
-        if language == "fr":
-            text = only_words(text)
+        text = IN_WORDS[language](text)
         if not any(character.isalnum() for character in text):
             yield silence(0.1)  # callers take no audio at all for a failure
             return

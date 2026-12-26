@@ -9,19 +9,22 @@ from pydantic import BaseModel
 import audio
 from language import detect
 from pocket import PocketSpeaker
-from speak import DEFAULT_VOICE, SAMPLE_RATE, VOICES, Speaker
+from speak import SAMPLE_RATE, Speaker
 from transcribe import Transcriber
+from voices import Voices
 
 transcriber = Transcriber(os.environ["TRANSCRIBE_MODEL_PATH"], threads=int(os.environ.get("THREADS", "4")))
-speaker = Speaker(os.environ["SPEAK_MODEL_PATH"])
-pocket = PocketSpeaker(os.environ["POCKET_MODEL_PATH"], threads=2)  # more threads are not faster
+voices = Voices(os.environ["VOICES_PATH"], {
+    "neutts": lambda: Speaker(os.environ["SPEAK_MODEL_PATH"]),
+    "pocket": lambda: PocketSpeaker(os.environ["POCKET_MODEL_PATH"], threads=2),  # more threads are not faster
+})
 app = FastAPI()
 app.state.language = "en"
 
 
 class SpeechRequest(BaseModel):
     input: str
-    voice: str = DEFAULT_VOICE
+    voice: str = ""
     response_format: str = "mp3"
 
 
@@ -48,8 +51,8 @@ def transcribe(file: UploadFile):
 
 
 @app.get("/v1/audio/voices")
-def voices():
-    return {"voices": [{"id": name, "name": name} for name in [*VOICES, *pocket.voices]]}
+def list_voices():
+    return {"voices": [{"id": name, "name": name} for name in voices.names]}
 
 
 @app.post("/v1/audio/speech")
@@ -58,8 +61,7 @@ def speak(request: SpeechRequest):
         raise HTTPException(400, f"response_format must be one of: {', '.join(audio.MEDIA_TYPES)}.")
     media_type = audio.MEDIA_TYPES[request.response_format]
     app.state.language = detect(request.input, app.state.language)
-    engine = pocket if request.voice in pocket.voices else speaker
-    pcm = engine.speak(request.input, request.voice, app.state.language)
+    pcm = voices.speak(request.input, request.voice, app.state.language)
     if request.response_format == "pcm":
         return StreamingResponse(stream_and_close(pcm), media_type=media_type)
     return Response(audio.encode(b"".join(pcm), SAMPLE_RATE, request.response_format), media_type=media_type)

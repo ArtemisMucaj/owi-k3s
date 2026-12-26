@@ -22,6 +22,11 @@ configMapGenerator:
     namespace: open-webui
     files:
       - models.ini=llama-models.ini
+  # Who speaks.
+  - name: voices
+    namespace: open-webui
+    files:
+      - voices.yaml
   # What the setup job runs.
   - name: bootstrap
     namespace: open-webui
