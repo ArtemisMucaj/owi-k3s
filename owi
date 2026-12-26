@@ -90,6 +90,10 @@ download_speech_models() {
     || die "Could not download NeuTTS. It needs a Hugging Face account:
   1. Accept its terms: https://huggingface.co/neuphonic/neutts-mini-1
   2. Sign in with a read token: hf auth login"
+  hf download kyutai/pocket-tts-without-voice-cloning \
+    --include "languages/english/[mte]*" --include "languages/french/[mte]*" \
+    --revision a7056f505a4a8ca72d8b5fb1440071d6f1a35739 --local-dir parakeet/models/pocket-tts \
+    || die "Could not download Pocket TTS."
 }
 
 # FLUX.3 Klein, the model that reads its prompts, and its decoder: 6.3 GB.

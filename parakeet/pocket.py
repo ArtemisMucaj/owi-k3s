@@ -1,0 +1,52 @@
+"""Turns text into speech, with Pocket TTS. Each of its voices speaks both languages."""
+import tempfile
+import threading
+from pathlib import Path
+
+import pocket_tts
+import torch
+import yaml
+
+from french_numbers import spell_numbers
+from speak import silence, to_pcm
+
+LANGUAGES = {"en": "english", "fr": "french"}
+
+
+class PocketSpeaker:
+    def __init__(self, model_path, threads):
+        torch.set_num_threads(threads)
+        self.path = Path(model_path)
+        self.voices = sorted(file.stem for file in (self.path / "english" / "embeddings").glob("*.safetensors"))
+        self.models = {language: load(self.path / name, name) for language, name in LANGUAGES.items()}
+        self.states = {}
+        self.one_at_a_time = threading.Lock()
+
+    def speak(self, text, voice, language):
+        """16-bit mono samples, as they are made."""
+        if language == "fr":
+            text = spell_numbers(text)
+        if not any(character.isalnum() for character in text):
+            yield silence(0.1)  # callers take no audio at all for a failure
+            return
+        with self.one_at_a_time:
+            for chunk in self.models[language].generate_audio_stream(self.state(voice, language), text):
+                yield to_pcm(chunk.numpy())
+
+    def state(self, voice, language):
+        if (voice, language) not in self.states:
+            file = self.path / LANGUAGES[language] / "embeddings" / f"{voice}.safetensors"
+            self.states[voice, language] = self.models[language].get_state_for_audio_prompt(file)
+        return self.states[voice, language]
+
+
+def load(folder, name):
+    """The settings that come with the package, but with the files of this folder instead of a download."""
+    settings = yaml.safe_load((Path(pocket_tts.__file__).parent / "config" / f"{name}.yaml").read_text())
+    settings["weights_path"] = str(folder / "model.safetensors")
+    settings["weights_path_without_voice_cloning"] = None
+    settings["flow_lm"]["lookup_table"]["tokenizer_path"] = str(folder / "tokenizer.json")
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml") as file:
+        yaml.safe_dump(settings, file)
+        file.flush()
+        return pocket_tts.TTSModel.load_model(config=file.name)
