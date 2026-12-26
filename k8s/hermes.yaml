@@ -58,6 +58,17 @@ spec:
               install -m 644 -o hermes -g hermes /realtime/plugin.yaml /realtime/__init__.py "$plugin"
               chown hermes:hermes /opt/data
               chmod 700 /opt/data
+              # Other profiles (bots) do not see the variables of the container, only this file, which all of them read.
+              printf '%s\n' "OPENAI_ENDPOINT_API_KEY=$OPENAI_ENDPOINT_API_KEY" "LOCAL_SERVICES_KEY=$LOCAL_SERVICES_KEY" >/shared-keys/.env
+              chown hermes:hermes /shared-keys/.env
+              chmod 400 /shared-keys/.env
+          env:
+            # Pictures ask for no key, but Hermes wants one.
+            - &local-services-key {name: LOCAL_SERVICES_KEY, value: none}
+            - &openai-endpoint-key
+              name: OPENAI_ENDPOINT_API_KEY
+              valueFrom:
+                secretKeyRef: {name: owi, key: OPENAI_ENDPOINT_API_KEY}
           securityContext:
             runAsUser: 0
             allowPrivilegeEscalation: false
@@ -66,6 +77,7 @@ spec:
             - {name: data, mountPath: /opt/data}
             - {name: config, mountPath: /config, readOnly: true}
             - {name: realtime, mountPath: /realtime, readOnly: true}
+            - {name: shared-keys, mountPath: /shared-keys}
       containers:
         - name: hermes
           image: *image
@@ -74,11 +86,8 @@ spec:
             - {name: API_SERVER_ENABLED, value: "true"}
             - {name: API_SERVER_HOST, value: 0.0.0.0}
             - {name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME, value: admin}
-            # Pictures ask for no key, but Hermes wants one.
-            - {name: LOCAL_SERVICES_KEY, value: none}
-            - name: OPENAI_ENDPOINT_API_KEY
-              valueFrom:
-                secretKeyRef: {name: owi, key: OPENAI_ENDPOINT_API_KEY}
+            - *local-services-key
+            - *openai-endpoint-key
           envFrom:
             - secretRef: {name: hermes}
           ports:
@@ -98,6 +107,7 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /opt/data}
             - {name: shm, mountPath: /dev/shm}
+            - {name: shared-keys, mountPath: /etc/hermes/.env, subPath: .env, readOnly: true}
           startupProbe:
             httpGet: {path: /health, port: api}
             periodSeconds: 5
@@ -122,6 +132,9 @@ spec:
         - name: realtime
           configMap:
             name: hermes-realtime
+        # The keys that every profile may use.
+        - name: shared-keys
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
         # For its browser; counts towards the memory limit.
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 512Mi}
