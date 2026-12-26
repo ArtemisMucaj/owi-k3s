@@ -7,18 +7,17 @@ from neutts import NeuTTSMini
 from sentences import split_text
 
 SAMPLE_RATE = 24000
-# Others to choose from: https://github.com/neuphonic/neutts/blob/main/neutts/voices/VOICES.md
-VOICES = {"amelia": "en", "oscar": "en", "camille": "fr", "louis": "fr"}
 
 log = logging.getLogger("uvicorn.error")
 
 
 class Speaker:
-    def __init__(self, model_path):
+    def __init__(self, model_path, people):
         self.model = NeuTTSMini(model_path, telemetry=False)  # no usage reports to its maker
-        self.voices = list(VOICES)
-        for name, language in VOICES.items():
-            self.model.infer("Ok.", name, language)  # the first use of a voice is slower
+        self.voices = list(self.model.SPEAKERS)
+        for name, language in people:
+            if name in self.voices:
+                self.model.infer("Ok.", name, language)  # the first use of a voice is slower
 
     def speak(self, text, voice, language):
         """16-bit mono samples, as they are made."""

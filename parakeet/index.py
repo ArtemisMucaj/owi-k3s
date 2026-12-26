@@ -15,8 +15,8 @@ from voices import Voices
 
 transcriber = Transcriber(os.environ["TRANSCRIBE_MODEL_PATH"], threads=int(os.environ.get("THREADS", "4")))
 voices = Voices(os.environ["VOICES_PATH"], {
-    "neutts": lambda: Speaker(os.environ["SPEAK_MODEL_PATH"]),
-    "pocket": lambda: PocketSpeaker(os.environ["POCKET_MODEL_PATH"], threads=2),  # more threads are not faster
+    "neutts": lambda people: Speaker(os.environ["SPEAK_MODEL_PATH"], people),
+    "pocket": lambda people: PocketSpeaker(os.environ["POCKET_MODEL_PATH"], people, threads=2),  # more threads are not faster
 })
 app = FastAPI()
 app.state.language = "en"
