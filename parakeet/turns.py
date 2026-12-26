@@ -1,9 +1,8 @@
-"""Lets one sentence at a time use the voice, the shortest first.
+"""Lets one sentence at a time use the voice: in order, but a much shorter one goes first.
 
-An app may ask for all the sentences of an answer at once. It can only start once it has a whole one, so
-a long one must not hold up the others.
+An app may ask for all the sentences of an answer at once, and they can arrive in any order. It can only
+start once it has the whole first one, so a long one must not hold up a short one.
 """
-import heapq
 import itertools
 import threading
 import time
@@ -17,17 +16,17 @@ class Turns:
         self.changed = threading.Condition()
         self.waiting = []
         self.busy = False
-        self.number = itertools.count()  # between equals, the first one to come
+        self.number = itertools.count()
 
     @contextmanager
     def take(self, length):
-        mine = (length, next(self.number))
+        mine = (next(self.number), length)
         with self.changed:
-            heapq.heappush(self.waiting, mine)
+            self.waiting.append(mine)
         time.sleep(TOGETHER)
         with self.changed:
-            self.changed.wait_for(lambda: not self.busy and self.waiting[0] == mine)
-            heapq.heappop(self.waiting)
+            self.changed.wait_for(lambda: not self.busy and self.next() == mine)
+            self.waiting.remove(mine)
             self.busy = True
         try:
             yield
@@ -35,3 +34,7 @@ class Turns:
             with self.changed:
                 self.busy = False
                 self.changed.notify_all()
+
+    def next(self):
+        first = min(self.waiting)
+        return min((one for one in self.waiting if one[1] < first[1] / 2), key=lambda one: one[1], default=first)
