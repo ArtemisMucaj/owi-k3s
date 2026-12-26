@@ -32,7 +32,7 @@ Good to know:
 - The desktop and voice are for its web app and phone app. As a model in Open WebUI, it has fewer tools.
 - Keep the plugin `dashboard_auth/basic` on: without it, nobody can sign in to the web app.
 - It has `gh`. To let it use GitHub, ask it to sign in.
-- Only the plugins and skills in use are on. `hermes plugins enable <name>` brings one back.
+- Only the plugins and skills in use are on. `hermes plugins enable <name>` brings a plugin back. Skills are listed in `skills.external_dirs`, and an update adds no others.
 - `k8s/hermes-config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
 
 ## Mistral Vibe and Claude

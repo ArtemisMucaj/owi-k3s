@@ -116,41 +116,14 @@ _default_plugins_installed:
   - google
   - qqbot
   - weixin
-# Kept: hermes-agent, computer-use, pdf, microsoft-office, grounded-citations, blocked-page-recovery, github and maps.
+# The only skills, besides hermes-agent, which always stays. Hermes adds none of its own: see hermes.yaml.
+# These come with its image, so they are updated with it.
 skills:
-  disabled:
-    - apple-notes
-    - apple-reminders
-    - architecture-diagram
-    - arxiv
-    - ascii-video
-    - baoyu-infographic
-    - claude-code
-    - claude-design
-    - codebase-inspection
-    - codex
-    - competitor-news-monitor
-    - document-to-action-items
-    - dogfood
-    - email-inbox-triage
-    - findmy
-    - himalaya
-    - humanizer
-    - imessage
-    - manim-video
-    - meeting-action-items
-    - obsidian
-    - p5js
-    - popular-web-designs
-    - product-price-monitor
-    - requesting-code-review
-    - sdlc-review
-    - simplify-code
-    - songwriting-and-ai-music
-    - spike
-    - systematic-debugging
-    - teams-meeting-pipeline
-    - test-driven-development
-    - weekly-review-planning
-    - xurl
-    - youtube-content
+  external_dirs:
+    - /opt/hermes/skills/autonomous-ai-agents/computer-use
+    - /opt/hermes/skills/productivity/maps
+    - /opt/hermes/skills/productivity/microsoft-office
+    - /opt/hermes/skills/productivity/pdf
+    - /opt/hermes/skills/research/grounded-citations
+    - /opt/hermes/skills/software-development/github
+    - /opt/hermes/skills/web/blocked-page-recovery
