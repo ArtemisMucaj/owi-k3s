@@ -20,7 +20,7 @@ def new_pass():
     """Opens one call, and nothing else. Hermes only asks for it for someone who is signed in."""
     content = f"{int(time.time()) + PASS_SECONDS}.{secrets.token_hex(16)}"
     key = os.environ["HERMES_DASHBOARD_BASIC_AUTH_SECRET"].encode()
-    return f"{content}.{hmac.new(key, f'local-calls {content}'.encode(), hashlib.sha256).hexdigest()}"
+    return f"{content}.{hmac.new(key, f'realtime {content}'.encode(), hashlib.sha256).hexdigest()}"
 
 
 def public_url():
@@ -59,7 +59,7 @@ def create_session(request, voice):
     return {
         "token": new_pass(),
         "expires_at": int(time.time()) + PASS_SECONDS,
-        "url": public_url().replace("http", "ws", 1) + "/local-calls",
+        "url": public_url().replace("http", "ws", 1) + "/realtime",
         "model": "speech-to-speech",
         "voice": settings(voice)["voice"],
         "session_update": {"type": "session.update", "session": session},

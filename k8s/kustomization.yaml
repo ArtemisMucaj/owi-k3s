@@ -33,12 +33,12 @@ configMapGenerator:
     files:
       - config.yaml=hermes-config.yaml
   # Its plugin for live calls.
-  - name: hermes-local-calls
+  - name: hermes-realtime
     namespace: open-webui
     files:
-      - hermes-local-calls/plugin.yaml
-      - hermes-local-calls/__init__.py
-      - hermes-local-calls/relay.py
+      - hermes-realtime/plugin.yaml
+      - hermes-realtime/__init__.py
+      - hermes-realtime/relay.py
 
 # Secrets come from k8s/.env and k8s/hermes.env (git-ignored); see the .example files.
 secretGenerator:

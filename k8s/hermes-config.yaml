@@ -41,7 +41,7 @@ stt:
     base_url: http://parakeet.open-webui:8080/v1
     api_key: none
     model: parakeet-ultra
-# Live calls. The plugin local-calls takes the place of ElevenLabs, and uses speech-to-speech.
+# Live calls. The plugin realtime takes the place of ElevenLabs, and uses speech-to-speech.
 voice:
   voice_chat_mode: elevenlabs-live
   elevenlabs_live:
@@ -58,7 +58,7 @@ plugins:
     - delegation/default
     - hermes-mobile-app-connector
     - image_gen/openai
-    - local-calls
+    - realtime
   disabled:
     - browser/browser_use
     - browser/browserbase

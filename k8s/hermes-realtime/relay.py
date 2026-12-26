@@ -24,7 +24,7 @@ used = {}  # the passes that opened a call, until they expire
 def take_pass(token):
     """Whether this pass is valid. It is only once."""
     content, _, signature = token.rpartition(".")
-    expected = hmac.new(KEY, f"local-calls {content}".encode(), hashlib.sha256).hexdigest()
+    expected = hmac.new(KEY, f"realtime {content}".encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature.encode(), expected.encode()):
         return False
     now = time.time()

@@ -254,7 +254,7 @@ login() {
 tailscale_serve() {
   sudo tailscale serve --bg --https=8443 http://127.0.0.1:80
   sudo tailscale serve --bg --https=8444 http://127.0.0.1:9120
-  sudo tailscale serve --bg --https=8444 --set-path=/local-calls http://127.0.0.1:9121  # the live calls of Hermes
+  sudo tailscale serve --bg --https=8444 --set-path=/realtime http://127.0.0.1:9121  # the live calls of Hermes
   hermes_address
   tailscale serve status
 }

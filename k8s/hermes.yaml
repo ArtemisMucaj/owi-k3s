@@ -49,9 +49,9 @@ spec:
               # The browser of the previous container cannot remove its lock, and the next one would not start.
               rm -f /opt/data/bot-desktop/browser-profile/Singleton*
               # The plugin for live calls, always the version of this repository.
-              plugin=/opt/data/plugins/local-calls
+              plugin=/opt/data/plugins/realtime
               install -d -o hermes -g hermes /opt/data/plugins "$plugin"
-              install -m 644 -o hermes -g hermes /local-calls/plugin.yaml /local-calls/__init__.py "$plugin"
+              install -m 644 -o hermes -g hermes /realtime/plugin.yaml /realtime/__init__.py "$plugin"
               chown hermes:hermes /opt/data
               chmod 700 /opt/data
           securityContext:
@@ -61,7 +61,7 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /opt/data}
             - {name: config, mountPath: /config, readOnly: true}
-            - {name: local-calls, mountPath: /local-calls, readOnly: true}
+            - {name: realtime, mountPath: /realtime, readOnly: true}
       containers:
         - name: hermes
           image: *image
@@ -109,15 +109,15 @@ spec:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {cpu: "2", memory: 3Gi}  # its desktop with a browser takes 1.1 to 1.5 GB
         # Live calls: passes them on to speech-to-speech, for who is signed in to Hermes.
-        - name: local-calls
+        - name: realtime
           image: *image
-          command: [/opt/hermes/.venv/bin/python, /local-calls/relay.py]
+          command: [/opt/hermes/.venv/bin/python, /realtime/relay.py]
           env:
             - name: HERMES_DASHBOARD_BASIC_AUTH_SECRET
               valueFrom:
                 secretKeyRef: {name: hermes, key: HERMES_DASHBOARD_BASIC_AUTH_SECRET}
           ports:
-            - name: local-calls
+            - name: realtime
               containerPort: 9121
               hostIP: 127.0.0.1
               hostPort: 9121
@@ -129,9 +129,9 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           volumeMounts:
-            - {name: local-calls, mountPath: /local-calls, readOnly: true}
+            - {name: realtime, mountPath: /realtime, readOnly: true}
           readinessProbe:
-            httpGet: {path: /health, port: local-calls}
+            httpGet: {path: /health, port: realtime}
             periodSeconds: 10
           resources:
             requests: {cpu: 10m, memory: 32Mi}
@@ -143,9 +143,9 @@ spec:
         - name: config
           configMap:
             name: hermes-config
-        - name: local-calls
+        - name: realtime
           configMap:
-            name: hermes-local-calls
+            name: hermes-realtime
         # For its browser; counts towards the memory limit.
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 512Mi}
