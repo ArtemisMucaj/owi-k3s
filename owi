@@ -13,6 +13,8 @@ IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml moun
 NS=open-webui
 ENV_FILE=k8s/.env
 HERMES_ENV_FILE=k8s/hermes.env
+GH_VERSION=2.108.0  # for Hermes
+GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 
 usage() {
   cat <<EOF
@@ -175,6 +177,21 @@ fill_hermes_env() {
   done
 }
 
+# For Hermes, whose image has no gh. It stays on the volume. Signing in to GitHub is up to you, in Hermes.
+install_gh() {
+  kubectl -n "$NS" exec deployment/hermes -c hermes -- \
+    setpriv --reuid=hermes --regid=hermes --init-groups sh -euc '
+      bin=/opt/data/.local/bin/gh
+      if "$bin" --version 2>/dev/null | grep -qF "gh version $1 "; then exit; fi
+      dir=$(mktemp -d)
+      trap "rm -rf $dir" EXIT
+      curl -fsSL -o "$dir/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$1/gh_$1_linux_amd64.tar.gz"
+      echo "$2  $dir/gh.tar.gz" | sha256sum -c --quiet
+      tar -xzf "$dir/gh.tar.gz" -C "$dir"
+      install -D "$dir/gh_$1_linux_amd64/bin/gh" "$bin"
+      echo "Installed gh $1 for Hermes."' sh "$GH_VERSION" "$GH_SHA256"
+}
+
 up() {
   fill_env
   # llama.cpp runs in k3s, on the GPU and 172.17.0.1:1234 a host llama-server would also want.
@@ -190,6 +207,7 @@ up() {
   # What clicks and types on its desktop. It stays on the volume.
   kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \
     'hermes computer-use status >/dev/null 2>&1 || hermes computer-use install'
+  install_gh || echo "Could not install gh for Hermes. The rest works without it."
   kubectl -n "$NS" wait --for=condition=complete job/setup --timeout=10m
   kubectl -n "$NS" logs job/setup --tail=20
   rakazo_up
