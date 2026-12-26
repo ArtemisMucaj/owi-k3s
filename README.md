@@ -54,12 +54,13 @@ It can sit next to other OpenAI-compatible connections.
 
 ## Voice
 
-Two local models handle speech, in calls, for dictation and for reading answers aloud. Both run on the CPU, so the GPU stays free. The model you chat with still writes the answers.
+Local models handle speech, in calls, for dictation and for reading answers aloud. They run on the CPU, so the GPU stays free. The model you chat with still writes the answers.
 
 - **Parakeet Ultra** listens. It knows 25 European languages and hears which one you speak. It uses about 1.5 GB of memory.
 - **NeuTTS Mini 1** speaks. It is free for personal use, and for companies with less than $1 million in yearly revenue.
+- **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** speaks too, with more voices. It uses about 1 GB of memory.
 
-`./owi build` downloads both, with the `hf` command. NeuTTS needs a Hugging Face account, so before the first build:
+`./owi build` downloads them, with the `hf` command. NeuTTS needs a Hugging Face account, so before the first build:
 
 1. Accept the terms on [its page](https://huggingface.co/neuphonic/neutts-mini-1).
 2. Run `hf auth login` with a read token.
@@ -67,8 +68,10 @@ Two local models handle speech, in calls, for dictation and for reading answers 
 Good to know:
 
 - The microphone only works over HTTPS, so use the Tailscale address.
-- For a female voice, set the voice to `female` in **Admin Panel → Settings → Audio**.
-- It speaks French and English, and picks the language of each sentence from its words. Each language has its own voice.
+- It speaks French and English, and picks the language of each sentence from its words.
+- There are two voices, `female` and `male`. Choose one in **Admin Panel → Settings → Audio**.
+- `k8s/voices.yaml` says who speaks for each of them, in French and in English, and with which engine. Change it, or add voices, then run `./owi up`.
+- You can also set a single speaker for both languages, by name. `/v1/audio/voices` lists them. Most have an accent in one of the two, and `cosette` and `jean` are for [non-commercial use](https://huggingface.co/kyutai/tts-voices).
 
 ### Realtime calls
 

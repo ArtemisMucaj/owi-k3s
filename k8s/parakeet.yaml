@@ -1,5 +1,5 @@
-# Speech, in calls, for dictation and for reading aloud. Parakeet listens and NeuTTS speaks,
-# both on the CPU.
+# Speech, in calls, for dictation and for reading aloud. Parakeet listens, NeuTTS or Pocket TTS speaks,
+# all on the CPU.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,6 +38,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: voices
+              mountPath: /config
+              readOnly: true
           # It only listens once the models are loaded.
           startupProbe:
             httpGet: {path: /health, port: http}
@@ -57,6 +60,9 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: voices
+          configMap:
+            name: voices
 ---
 apiVersion: v1
 kind: Service
