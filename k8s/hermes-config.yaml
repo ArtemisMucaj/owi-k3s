@@ -48,6 +48,7 @@ voice:
     voice: female
   # The phone app has no live calls, it takes turns: how long you must be silent, in seconds (3 by default).
   silence_duration: 0.8
+  streaming_stt: "off"  # parakeet only takes finished recordings
 # Both work without an account. DuckDuckGo only searches, Keenable reads the pages.
 web:
   search_backend: ddgs
