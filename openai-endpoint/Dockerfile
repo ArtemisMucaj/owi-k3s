@@ -7,7 +7,7 @@ RUN mkdir /out/vibe \
  && curl -fsSL "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-linux-$(uname -m)-3.2.7.tar.gz" \
     | tar -xz --no-same-owner -C /out/vibe
 # A release of mistral-openai-rs.
-ARG OPENAI_ENDPOINT_VERSION=0.1.0
+ARG OPENAI_ENDPOINT_VERSION=0.1.1
 RUN cd /tmp && file="mistral-openai-rs-$(uname -m)-unknown-linux-musl.tar.gz" \
  && url="https://github.com/ArtemisMucaj/mistral-openai-rs/releases/download/v${OPENAI_ENDPOINT_VERSION}" \
  && curl -fsSL -O "$url/$file" -O "$url/$file.sha256" && sha256sum -c "$file.sha256" \
