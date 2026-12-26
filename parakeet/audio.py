@@ -1,9 +1,10 @@
-"""Reads and writes audio files."""
+"""Reads and writes audio files, and the samples of the voices."""
 import io
 
 import av
 import numpy as np
 
+SPEECH_RATE = 24000  # of both engines
 MEDIA_TYPES = {"mp3": "audio/mpeg", "wav": "audio/wav", "pcm": "audio/pcm"}
 CODECS = {"mp3": "mp3", "wav": "pcm_s16le"}
 
@@ -34,3 +35,11 @@ def encode(pcm, sample_rate, audio_format):
         container.mux(stream.encode(frame))
         container.mux(stream.encode(None))
     return file.getvalue()
+
+
+def to_pcm(samples):
+    return (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
+
+
+def silence(seconds):
+    return to_pcm(np.zeros(int(seconds * SPEECH_RATE)))

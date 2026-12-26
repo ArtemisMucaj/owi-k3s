@@ -39,4 +39,4 @@ class Voices:
     def speak(self, text, voice, language):
         """16-bit mono samples, as they are made."""
         engine, _, person = self.speaker(voice, language).partition("/")
-        return self.engines[engine].speak(text, person, language)
+        return self.engines[engine].stream("speak", text, person, language)

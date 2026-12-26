@@ -9,7 +9,7 @@ import yaml
 
 import english_text
 import french_text
-from speak import silence, to_pcm
+from audio import silence, to_pcm
 from turns import Turns
 
 # How loud NeuTTS is, so that the engines sound alike. A quiet voice makes people turn the volume up, and then
