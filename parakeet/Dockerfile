@@ -12,6 +12,8 @@ COPY models /opt/models
 ENV TRANSCRIBE_MODEL_PATH=/opt/models/parakeet-ultra/parakeet-ultra-Q8_0.gguf
 ENV SPEAK_MODEL_PATH=/opt/models/neutts-mini-1
 ENV POCKET_MODEL_PATH=/opt/models/pocket-tts/languages
+# k8s/voices.yaml
+ENV VOICES_PATH=/config/voices.yaml
 
 COPY *.py /app/
 WORKDIR /app
