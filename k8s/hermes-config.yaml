@@ -112,7 +112,7 @@ _default_plugins_installed:
   - google
   - qqbot
   - weixin
-# Kept: hermes-agent, computer-use, pdf, microsoft-office, grounded-citations and blocked-page-recovery.
+# Kept: hermes-agent, computer-use, pdf, microsoft-office, grounded-citations, blocked-page-recovery, github and maps.
 skills:
   disabled:
     - apple-notes
@@ -130,12 +130,10 @@ skills:
     - dogfood
     - email-inbox-triage
     - findmy
-    - github
     - himalaya
     - humanizer
     - imessage
     - manim-video
-    - maps
     - meeting-action-items
     - obsidian
     - p5js

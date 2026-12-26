@@ -13,6 +13,8 @@ IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml moun
 NS=open-webui
 ENV_FILE=k8s/.env
 HERMES_ENV_FILE=k8s/hermes.env
+GH_VERSION=2.108.0  # for Hermes
+GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 
 usage() {
   cat <<EOF
@@ -24,6 +26,7 @@ Usage: $0 <command>
   up                 apply everything and set up Open WebUI (fills generated keys in $ENV_FILE);
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
+  github             optional: let Hermes use GitHub, with a token you give it
   tailscale          serve Open WebUI on your tailnet at https://<machine>:8443, and Hermes at :8444
   status             show what's running
   logs <name>        follow logs: open-webui, llama, openai-endpoint, speech-to-speech, parakeet, images,
@@ -233,6 +236,40 @@ login() {
   kubectl -n "$NS" logs deployment/openai-endpoint --tail=5
 }
 
+# in_hermes SCRIPT [ARG...]: run a script in its container, as its user and with the home its commands get.
+in_hermes() {
+  kubectl -n "$NS" exec -i deployment/hermes -c hermes -- \
+    setpriv --reuid=hermes --regid=hermes --init-groups \
+    env HOME=/opt/data/home PATH=/opt/data/.local/bin:/usr/local/bin:/usr/bin:/bin sh -euc "$1" sh "${@:2}"
+}
+
+# The image has no gh. It stays on the volume.
+install_gh() {
+  in_hermes '
+    gh --version 2>/dev/null | grep -qF "gh version $1 " && exit
+    dir=$(mktemp -d)
+    trap "rm -rf $dir" EXIT
+    curl -fsSL -o "$dir/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$1/gh_$1_linux_amd64.tar.gz"
+    echo "$2  $dir/gh.tar.gz" | sha256sum -c --quiet
+    tar -xzf "$dir/gh.tar.gz" -C "$dir"
+    install -D "$dir/gh_$1_linux_amd64/bin/gh" /opt/data/.local/bin/gh
+    echo "Installed gh $1 for Hermes."' "$GH_VERSION" "$GH_SHA256"
+}
+
+# The token goes through stdin, so it never shows in a process list.
+github() {
+  local token
+  read -rsp "GitHub token for Hermes: " token && echo
+  [[ -n $token ]] || die "No token given, nothing changed."
+  install_gh
+  in_hermes '
+    gh auth login --with-token
+    gh auth setup-git
+    git config --global user.name "$(gh api user --jq .login)"
+    git config --global user.email "$(gh api user --jq "\"\(.id)+\(.login)@users.noreply.github.com\"")"
+    gh auth status' <<<"$token"
+}
+
 tailscale_serve() {
   tailscale serve --bg --https=8443 http://127.0.0.1:80
   tailscale serve --bg --https=8444 http://127.0.0.1:9120
@@ -262,6 +299,7 @@ case "${1:-}" in
   build) build ;;
   up) up ;;
   login) login ;;
+  github) github ;;
   tailscale) tailscale_serve ;;
   status) status ;;
   logs) logs "${2:-}" ;;

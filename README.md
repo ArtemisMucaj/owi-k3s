@@ -22,6 +22,8 @@ Open WebUI is then on `http://<this machine's IP>`. Run `./owi` to see the other
 - **In Open WebUI**: pick the model `hermes-agent`.
 - **Its own web app**: `./owi tailscale` serves it at `https://<machine>.<tailnet>.ts.net:8444`, or open `http://127.0.0.1:9120` on this machine. Sign in as `admin`, with the password from `grep AUTH_PASSWORD k8s/hermes.env | cut -d= -f2-`.
 
+GitHub is optional, now or later: `./owi github` asks for a token and gives it to Hermes. Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for only the repositories it may use, with read and write access to contents, issues and pull requests.
+
 Good to know:
 
 - It uses `claude-opus`, on your Claude plan. Each request starts with about 16,000 tokens of its own instructions and tools.
