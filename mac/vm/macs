@@ -454,7 +454,7 @@ def start(name):
         check_memory(4.3)
     units = Path("~/.config/systemd/user").expanduser()
     units.mkdir(parents=True, exist_ok=True)
-    (units / "owi-mac@.service").write_text(UNIT.format(macs=MACS, program=HERE / "owi-mac"))
+    (units / "owi-mac@.service").write_text(UNIT.format(macs=MACS, program=Path(__file__).resolve()))
     systemctl("daemon-reload", check=True)
     if output("loginctl", "show-user", os.environ.get("USER") or str(os.getuid()), "--property=Linger", "--value") != "yes":
         say("It will stop when you sign out. To let it run without you: sudo loginctl enable-linger $USER")

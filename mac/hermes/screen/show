@@ -5,6 +5,7 @@ case ${1:-} in
   mac | linux)
     [[ -S $folder/rfb-$1.sock ]] || { echo "That screen is not running. Start it: hermes computer-use screen start" >&2; exit 1; }
     ln -sfn "rfb-$1.sock" "$folder/rfb.sock"
+    touch "$folder/rfb-chosen"  # until this desktop starts again
     ;;
   "") ;;
   *) echo "Usage: $0 [mac|linux]" >&2; exit 1 ;;
