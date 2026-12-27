@@ -13,6 +13,7 @@
 Each Mac is a folder of ~/.local/share/owi-macs (or $OWI_MACS). ../README.md says how it works.
 """
 import base64
+import contextlib
 import json
 import os
 import plistlib
@@ -39,11 +40,21 @@ FILES = {
     "OVMF_VARS-1920x1080.fd": "6ed987af3a3c155be71665f510eae3e007eda9b8b94afd59d45e91c4a11565cc",
     "OpenCore.qcow2": "73395da1ea7649f6a9b0a1a44f20ff6cb3274e040e3dc2248c9d9dc52ff07014",
 }
+# Reims lets macOS draw with the graphics card of this machine. We only take its QEMU, and its drivers for macOS.
+REIMS = "2026-12-27.3fb32b0"  # the one of 2026-12-22 uses 40% of a core when the Mac does nothing, and this one 9%
+REIMS_NAME = f"reims-vgpu-{REIMS}-linux-x86_64"
+# They delete old ones after some days: then take a newer one.
+REIMS_URL = f"https://github.com/steelbrain/reims-vgpu/releases/download/nightly-{REIMS}/{REIMS_NAME}.tar.gz"
+REIMS_SHA256 = "2c691d49b19679ff0733dce6bc4860f41dce44e512f4f0fd19cdcd160709e9ed"
+REIMS_FOLDER = MACS / f"reims-{REIMS}"
+REIMS_DRIVERS = ("Graft", "ReimsGraphics", "RgfxGate")  # they load in this order
 DRIVER = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
 DRIVER_VERSION = "0.82.1"  # the one of Hermes 1.1.1, in its pm/lock.json. Hermes may not work with a newer one
 DRIVER_SHA256 = "586c628a976251254a5373b388fd96b660208191a82d685d36b9245a4ff4a260"
 DISK = "64G"  # it only grows as it fills
 MEMORY = "4G"
+# macOS starts in 16 s with this processor, and in 52 s with "host".
+PROCESSOR = "Skylake-Client-noTSX-IBRS,+invtsc,vmware-cpuid-freq=on,vmx=on"
 APPLE_NVRAM = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
 
 
@@ -67,6 +78,15 @@ def private(path, text):
     """A file that only you can read."""
     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
         file.write(text)
+
+
+def about(folder):
+    """What we know of a Mac: its number, its identity and its graphics drivers."""
+    return json.loads((folder / "mac.json").read_text())
+
+
+def usable(device):
+    return os.access(device, os.R_OK | os.W_OK)
 
 
 def new_password(length):
@@ -93,18 +113,32 @@ def password_of(name, *, generate=False):
 
 # --- The boot loader ---------------------------------------------------------------------------------------------
 
+@contextlib.contextmanager
+def boot_loader(image, drivers=()):
+    """The settings of OpenCore, which starts macOS, to change them. Also copies drivers into it."""
+    with tempfile.TemporaryDirectory(dir=image.parent) as folder:
+        raw, settings, new = (Path(folder) / name for name in ("raw", "config.plist", "new"))
+        disk = f"{raw}@@1M"
+        run("qemu-img", "convert", "-O", "raw", image, raw)
+        run("mcopy", "-n", "-i", disk, "::/EFI/OC/config.plist", settings)
+        config = plistlib.loads(settings.read_bytes())
+        yield config
+        settings.write_bytes(plistlib.dumps(config, sort_keys=False))
+        run("mcopy", "-o", "-i", disk, settings, "::/EFI/OC/config.plist")
+        if drivers:
+            run("mcopy", "-s", "-o", "-i", disk, *drivers, "::/EFI/OC/Kexts/")
+        run("qemu-img", "convert", "-O", "qcow2", raw, new)
+        new.replace(image)
+
+
 def boot_settings(image, *, agent, protected, identity=None):
-    """Changes the settings of OpenCore, which starts macOS.
+    """Changes the settings of OpenCore.
 
     agent: whether macOS sees that it is a virtual machine. Then Apple's guest agent runs our commands as root, but
     Apple refuses to sign in to an account. So only while building.
     protected: System Integrity Protection. Off only while the base is built.
     """
-    with tempfile.TemporaryDirectory(dir=image.parent) as folder:
-        raw, settings, new = (Path(folder) / name for name in ("raw", "config.plist", "new"))
-        run("qemu-img", "convert", "-O", "raw", image, raw)
-        run("mcopy", "-n", "-i", f"{raw}@@1M", "::/EFI/OC/config.plist", settings)
-        config = plistlib.loads(settings.read_bytes())
+    with boot_loader(image) as config:
         found = 0
         for patch in config["Kernel"]["Patch"]:
             if "hv_vmm_present" in patch["Comment"]:
@@ -124,37 +158,92 @@ def boot_settings(image, *, agent, protected, identity=None):
             config["PlatformInfo"]["Generic"].update(
                 SystemSerialNumber=identity["serial"], MLB=identity["board"], SystemUUID=identity["uuid"],
                 ROM=bytes.fromhex(identity["address"].replace(":", "")))
-        settings.write_bytes(plistlib.dumps(config, sort_keys=False))
-        run("mcopy", "-o", "-i", f"{raw}@@1M", settings, "::/EFI/OC/config.plist")
-        run("qemu-img", "convert", "-O", "qcow2", raw, new)
-        new.replace(image)
+
+
+# --- The graphics card -------------------------------------------------------------------------------------------
+
+def no_graphics_card():
+    """Why the Macs cannot draw with the graphics card of this machine, or nothing if they can."""
+    linux = os.uname().release
+    if tuple(map(int, re.findall(r"\d+", linux)[:2])) < (7, 2):  # Reims can damage the memory of the Mac on an older one
+        return f"it needs Linux 7.2 or later, and this is {linux}"
+    if not usable("/dev/udmabuf"):
+        return "you may not use /dev/udmabuf (sudo usermod -aG kvm $USER, then sign in again)"
+    if not any(map(usable, Path("/dev/dri").glob("renderD*"))):
+        return "there is none that you may use"
+    return ""
+
+
+def download_reims():
+    if REIMS_FOLDER.exists():
+        return
+    say("Downloading what lets macOS use the graphics card (280 MB).")
+    with tempfile.TemporaryDirectory(dir=MACS) as folder:
+        archive = Path(folder) / "archive"
+        run("curl", "-fsSL", "--retry", "3", "-o", archive, REIMS_URL)
+        if output("sha256sum", archive).split()[0] != REIMS_SHA256:
+            raise ValueError("it is not the file that we know")
+        run("tar", "-xzf", archive, "-C", folder, *(f"{REIMS_NAME}/{part}" for part in (
+            "LICENSE", "qemu/bin/qemu-system-x86_64", "qemu/bin/reims-vgpu-compile", "qemu/share/qemu/keymaps",
+            "qemu/share/qemu/kvmvapic.bin", "firmware/prebuilt/ReimsGraphics.rom",
+            *(f"guest/prebuilt/{driver}.kext" for driver in REIMS_DRIVERS))))
+        (Path(folder) / REIMS_NAME).rename(REIMS_FOLDER)
+
+
+def add_graphics_drivers(folder):
+    """Gives a Mac that is off the drivers of the virtual graphics card. Without that card, they do nothing."""
+    download_reims()
+    mac = about(folder)
+    if mac.get("graphics") == REIMS:
+        return
+    run(REIMS_FOLDER / "qemu/bin/qemu-system-x86_64", "--version", stdout=subprocess.DEVNULL)  # it may miss a library
+    drivers = [REIMS_FOLDER / f"guest/prebuilt/{driver}.kext" for driver in REIMS_DRIVERS]
+    with boot_loader(folder / "OpenCore.qcow2", drivers) as config:
+        others = [driver for driver in config["Kernel"]["Add"] if driver.get("Comment") != "Reims"]
+        config["Kernel"]["Add"] = others + [
+            {"Arch": "x86_64", "BundlePath": driver.name, "Comment": "Reims", "Enabled": True,
+             "ExecutablePath": f"Contents/MacOS/{driver.stem}", "MaxKernel": "", "MinKernel": "20.0.0",
+             "PlistPath": "Contents/Info.plist"} for driver in drivers]
+    private(folder / "mac.json", json.dumps({**mac, "graphics": REIMS}, indent=2))
 
 
 # --- The virtual machine -----------------------------------------------------------------------------------------
 
-def machine(folder, *, installer=False):
-    """The command that runs a Mac."""
-    mac = json.loads((folder / "mac.json").read_text())
+def machine(folder, *, installer=False, graphics_card=False):
+    """The command that runs a Mac. Without the graphics card, the processor draws its screen."""
+    mac = about(folder)
     number = mac["number"]
     ssh = f"hostfwd=tcp:127.0.0.1:{ssh_port(number)}-:22"
     if number:
         ssh += f",hostfwd=tcp:{PODS_GATEWAY}:{ssh_port(number)}-:22"
+    if graphics_card:
+        # We watch its screen with VNC, not in a window.
+        program = ["env", "REIMS_VGPU_WINDOW=0", f"{REIMS_FOLDER}/qemu/bin/qemu-system-x86_64"]
+        memory = ",memory-backend=ram,max-ram-below-4g=1G"
+        screen = [
+            "-object", f"memory-backend-memfd,id=ram,size={MEMORY},share=on",  # the card reads the memory of the Mac
+            "-device", f"reims-graphics-pci,romfile={REIMS_FOLDER}/firmware/prebuilt/ReimsGraphics.rom,resolution=1024x768",
+            # Nobody uses this second screen. It makes VNC look for new pictures more often: 0.07 s instead of 0.2 s.
+            "-spice", "unix=on,addr=spice.sock,disable-ticketing=on",
+        ]
+    else:
+        program, memory, screen = ["qemu-system-x86_64"], "", ["-device", "vmware-svga,vgamem_mb=256"]
     command = [
-        "qemu-system-x86_64", "-name", f"mac-{folder.name},process=mac-{folder.name}",
-        "-machine", "q35,hpet=off,smm=off,vmport=off,accel=kvm",
+        *program, "-name", f"mac-{folder.name},process=mac-{folder.name}",
+        "-machine", f"q35,hpet=off,smm=off,vmport=off,accel=kvm{memory}",
         "-global", "kvm-pit.lost_tick_policy=discard", "-global", "ICH9-LPC.disable_s3=1",
         "-global", "ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off",
         "-device", "isa-applesmc,osk=ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc",
-        "-cpu", "host,-pdpe1gb,+hypervisor,vmware-cpuid-freq=on", "-smp", "cores=2,threads=2,sockets=1",
+        "-cpu", PROCESSOR, "-smp", "cores=2,threads=2,sockets=1",
         "-m", MEMORY, "-rtc", "base=utc,clock=host", "-device", "virtio-rng-pci",
-        # No graphics card: the driver of NVIDIA crashes with the one for macOS. The CPU draws the screen.
-        "-vga", "none", "-device", "vmware-svga,vgamem_mb=256", "-display", "none",
+        "-vga", "none", *screen, "-display", "none",
         # Its screen, for this machine only, and for the Mac itself.
         "-vnc", f"127.0.0.1:{screen_port(number) - 5900},share=force-shared",
         "-device", "virtio-serial-pci", "-chardev", "socket,id=agent,path=agent.sock,server=on,wait=off",
         "-device", "virtserialport,chardev=agent,name=org.qemu.guest_agent.0",
         "-device", "qemu-xhci,id=input", "-device", "usb-kbd,bus=input.0", "-device", "usb-tablet,bus=input.0",
-        "-device", f"virtio-net-pci,netdev=net,mac={mac['identity']['address']}", "-netdev", f"user,id=net,ipv6=off,{ssh}",
+        "-device", f"virtio-net-pci,romfile=,netdev=net,mac={mac['identity']['address']}",
+        "-netdev", f"user,id=net,ipv6=off,{ssh}",
         "-drive", "if=pflash,format=raw,unit=0,file=OVMF_CODE.fd,readonly=on",
         "-drive", "if=pflash,format=raw,unit=1,file=OVMF_VARS.fd", "-device", "ahci,id=ahci",
         "-drive", "id=boot,if=none,format=qcow2,file=OpenCore.qcow2",
@@ -258,8 +347,8 @@ def check_machine():
     missing = [tool for tool in ("qemu-system-x86_64", "qemu-img", "mcopy", "git", "curl") if not shutil.which(tool)]
     if missing:
         die(f"Missing: {', '.join(missing)}. On Ubuntu:\n"
-            "  sudo apt install --no-install-recommends qemu-system-x86 qemu-utils mtools git curl")
-    if not os.access("/dev/kvm", os.R_OK | os.W_OK):
+            "  sudo apt install --no-install-recommends qemu-system-x86 qemu-utils libspice-server1 mtools git curl")
+    if not usable("/dev/kvm"):
         die("You may not use /dev/kvm: sudo usermod -aG kvm $USER, then sign in again.")
     if Path("/sys/module/kvm/parameters/ignore_msrs").read_text().strip() != "Y":
         die("macOS needs this setting of KVM, now and after a restart of this machine:\n"
@@ -345,7 +434,7 @@ def build():
 
 def number_of(folder):
     """Each Mac has a number, which gives its ports."""
-    return json.loads((folder / "mac.json").read_text())["number"]
+    return about(folder)["number"]
 
 
 def ssh_port(number):
@@ -378,7 +467,7 @@ def create(name):
     if not BASE.exists():
         die("Build the base first: owi mac build")
     password = password_of(name, generate=True)
-    check_memory(4.5)
+    check_memory(5)
     used = {number_of(folder) for folder in macs()}
     number = next(number for number in range(1, 100) if number not in used)
     folder = MACS / f"{name}.partial"
@@ -457,7 +546,7 @@ def ssh(name, command, **options):
 def start(name):
     find(name)
     if not is_running(name):
-        check_memory(4.3)
+        check_memory(5)
     units = Path("~/.config/systemd/user").expanduser()
     units.mkdir(parents=True, exist_ok=True)
     (units / "owi-mac@.service").write_text(UNIT.format(macs=MACS, program=Path(__file__).resolve()))
@@ -484,7 +573,14 @@ def stop(name):
 def run_machine(name):
     folder = find(name)
     os.chdir(folder)
-    command = machine(folder)
+    reason = no_graphics_card()
+    if not reason:
+        try:
+            add_graphics_drivers(folder)
+        except (OSError, subprocess.CalledProcessError, ValueError) as error:
+            reason = f"could not set up Reims {REIMS}: {error}"
+    print(f"The processor draws the screen: {reason}." if reason else "The graphics card draws the screen.", flush=True)
+    command = machine(folder, graphics_card=not reason)
     os.execvp(command[0], command)
 
 
