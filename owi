@@ -145,14 +145,7 @@ ask() {
   set_env "$1" "$value"
 }
 
-# Where they were before. Without them, new keys and a new password would replace yours.
-move_old_env() {
-  [[ ! -f k8s/.env || -f $ENV_FILE ]] || mv k8s/.env "$ENV_FILE"
-  [[ ! -f k8s/hermes.env || -f $HERMES_ENV_FILE ]] || mv k8s/hermes.env "$HERMES_ENV_FILE"
-}
-
 fill_env() {
-  move_old_env
   [[ -f $ENV_FILE ]] || { cp .env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   has_env OPENAI_ENDPOINT_API_KEY || set_env OPENAI_ENDPOINT_API_KEY "$(openssl rand -hex 32)"
   generate_hermes_keys
@@ -189,11 +182,6 @@ apply() {
 
 up() {
   fill_env
-  # llama.cpp runs in k3s, on the GPU and 172.17.0.1:1234 a host llama-server would also want.
-  if systemctl --user is-active --quiet llama-server.service 2>/dev/null; then
-    die "Stop the old llama.cpp service first (k3s takes over its GPU and port):
-  systemctl --user disable --now llama-server.service"
-  fi
   # With a Mac for Hermes, once `owi mac connect` chose one: see mac/README.md.
   if [[ -f mac/hermes/connection/key ]]; then apply k8s/hermes-macos-desktop; else apply k8s/hermes; fi
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
