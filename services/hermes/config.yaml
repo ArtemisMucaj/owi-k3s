@@ -26,7 +26,7 @@ image_gen:
   provider: openai
   openai:
     base_url: http://images.owi:8080/v1
-    key_env: LOCAL_SERVICES_KEY  # set in hermes.yaml
+    key_env: LOCAL_SERVICES_KEY  # set in k8s/hermes/hermes.yaml
     model: flux-3-image-klein
 tts:
   provider: openai
@@ -118,7 +118,7 @@ _default_plugins_installed:
   - google
   - qqbot
   - weixin
-# The only skills, besides hermes-agent, which always stays. Hermes adds none of its own: see hermes.yaml.
+# The only skills, besides hermes-agent, which always stays. Hermes adds none of its own: see prepare.sh.
 # These come with its image, so they are updated with it.
 skills:
   external_dirs:

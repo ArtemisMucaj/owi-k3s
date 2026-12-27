@@ -8,11 +8,11 @@ OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
 SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
 IMAGES_IMAGE=images:local
-IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/images.yaml mounts
-VOICE_MODELS=/home/amucaj/.cache/voice-models  # the folder k8s/parakeet.yaml mounts
+IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/hermes/images.yaml mounts
+VOICE_MODELS=/home/amucaj/.cache/voice-models  # the folder k8s/hermes/parakeet.yaml mounts
 NS=owi
-ENV_FILE=k8s/.env
-HERMES_ENV_FILE=k8s/hermes.env
+ENV_FILE=.env
+HERMES_ENV_FILE=services/hermes/.env
 GH_VERSION=2.108.0  # for Hermes
 GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
 
@@ -49,7 +49,7 @@ install() {
   fi
 
   # Before k3s starts, so Traefik never takes port 443.
-  command install -D -m 0600 k3s/traefik-config.yaml /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
+  command install -D -m 0600 k8s/traefik/traefik-config.yaml /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
   # The kubeconfig is readable by the group of the user who ran sudo, so kubectl works without sudo.
   curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - \
     --write-kubeconfig-mode 640 --write-kubeconfig-group "$(id -gn "${SUDO_USER:-root}")"
@@ -62,14 +62,14 @@ install() {
 }
 
 build() {
-  docker build -t "$OPENAI_ENDPOINT_IMAGE" openai-endpoint/
+  docker build -t "$OPENAI_ENDPOINT_IMAGE" services/openai-endpoint/
   import "$OPENAI_ENDPOINT_IMAGE" .openai-endpoint-image-id openai-endpoint
-  docker build -t "$SPEECH_TO_SPEECH_IMAGE" speech-to-speech/
+  docker build -t "$SPEECH_TO_SPEECH_IMAGE" services/speech-to-speech/
   import "$SPEECH_TO_SPEECH_IMAGE" .speech-to-speech-image-id speech-to-speech
   download_speech_models
-  docker build -t "$PARAKEET_IMAGE" parakeet/
+  docker build -t "$PARAKEET_IMAGE" services/parakeet/
   import "$PARAKEET_IMAGE" .parakeet-image-id parakeet
-  docker build -t "$IMAGES_IMAGE" images/
+  docker build -t "$IMAGES_IMAGE" services/images/
   import "$IMAGES_IMAGE" .images-image-id images
   download_image_models
 }
@@ -145,8 +145,15 @@ ask() {
   set_env "$1" "$value"
 }
 
+# Where they were before. Without them, new keys and a new password would replace yours.
+move_old_env() {
+  [[ ! -f k8s/.env || -f $ENV_FILE ]] || mv k8s/.env "$ENV_FILE"
+  [[ ! -f k8s/hermes.env || -f $HERMES_ENV_FILE ]] || mv k8s/hermes.env "$HERMES_ENV_FILE"
+}
+
 fill_env() {
-  [[ -f $ENV_FILE ]] || { cp k8s/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
+  move_old_env
+  [[ -f $ENV_FILE ]] || { cp .env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   has_env OPENAI_ENDPOINT_API_KEY || set_env OPENAI_ENDPOINT_API_KEY "$(openssl rand -hex 32)"
   generate_hermes_keys
   ask CLAUDE_CODE_OAUTH_TOKEN "Claude token (run 'claude setup-token' to get one)"
@@ -154,7 +161,7 @@ fill_env() {
 
 generate_hermes_keys() {
   local ENV_FILE=$HERMES_ENV_FILE key
-  [[ -f $ENV_FILE ]] || { cp k8s/hermes.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
+  [[ -f $ENV_FILE ]] || { cp services/hermes/.env.example "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   for key in API_SERVER_KEY HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET REALTIME_KEY; do
     has_env "$key" || set_env "$key" "$(openssl rand -hex 32)"
   done
@@ -175,6 +182,11 @@ install_gh() {
       echo "Installed gh $1 for Hermes."' sh "$GH_VERSION" "$GH_SHA256"
 }
 
+# k8s/ only has manifests. What they load is in other folders, which `kubectl apply -k` does not allow.
+apply() {
+  kubectl kustomize --load-restrictor LoadRestrictionsNone "$1" | kubectl apply -f -
+}
+
 up() {
   fill_env
   # llama.cpp runs in k3s, on the GPU and 172.17.0.1:1234 a host llama-server would also want.
@@ -183,7 +195,7 @@ up() {
   systemctl --user disable --now llama-server.service"
   fi
   # With a Mac for Hermes, once `owi mac connect` chose one: see mac/README.md.
-  if [[ -f mac/hermes/connection/key ]]; then kubectl apply -k mac/hermes; else kubectl apply -k k8s; fi
+  if [[ -f mac/hermes/connection/key ]]; then apply k8s/hermes-macos-desktop; else apply k8s/hermes; fi
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
   # What clicks and types on its desktop. It stays on the volume.
   kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \

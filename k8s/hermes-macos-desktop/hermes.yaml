@@ -1,0 +1,36 @@
+# What the parts share. mac/hermes/install says what a part can have.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: owi
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: config  # first: it writes the settings of a new Hermes
+        # Every bot gets the plugins and the skill, always the version of this repository. `owi mac disconnect` removes them.
+        - name: mac
+          image: hermes  # kustomization.yaml sets the one of Hermes
+          command: [bash, -e, /mac/install]
+          securityContext:
+            runAsUser: 10000  # hermes
+            runAsGroup: 10000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: HOME, value: /tmp}
+          volumeMounts:
+            - {name: data, mountPath: /opt/data}
+            - {name: mac, mountPath: /mac, readOnly: true}
+      containers:
+        - name: hermes
+          volumeMounts:
+            - {name: mac, mountPath: /mac, readOnly: true}
+            - {name: mac-connection, mountPath: /mac-connection, readOnly: true}
+      volumes:
+        - name: mac
+          configMap: {name: hermes-mac, defaultMode: 0555}
+        # ssh accepts a key that others can read, as long as it is not theirs.
+        - name: mac-connection
+          secret: {secretName: hermes-mac-connection, defaultMode: 0444}

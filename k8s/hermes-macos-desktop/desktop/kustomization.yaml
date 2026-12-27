@@ -8,9 +8,9 @@ configMapGenerator:
   - name: hermes-mac-desktop
     namespace: owi
     files:
-      - plugin.yaml
-      - __init__.py
-      - setup
-      - turn
-      - close-unused-apps
-      - skill.md
+      - ../../../mac/hermes/desktop/plugin.yaml
+      - ../../../mac/hermes/desktop/__init__.py
+      - ../../../mac/hermes/desktop/setup
+      - ../../../mac/hermes/desktop/turn
+      - ../../../mac/hermes/desktop/close-unused-apps
+      - ../../../mac/hermes/desktop/skill.md

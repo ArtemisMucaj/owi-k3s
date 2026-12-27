@@ -1,0 +1,38 @@
+# Everything of k8s/hermes/, and a Mac for Hermes. `owi up` uses this once `owi mac connect` wrote mac/hermes/connection/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../hermes
+# Each one works without the others: to remove it, delete its line, its folder here and the one in mac/hermes/.
+components:
+  - desktop
+  - browser
+  - screen
+# What they share: the connection to the Mac, what installs them, and the start of the skill.
+patches:
+  - path: hermes.yaml
+  - path: ../../mac/hermes/connection/network.yaml
+    target: {kind: NetworkPolicy, name: hermes}
+configMapGenerator:
+  - name: hermes-mac
+    namespace: owi
+    files:
+      - ../../mac/hermes/ssh_config
+      - ../../mac/hermes/common
+      - ../../mac/hermes/install
+      - ../../mac/hermes/SKILL.md
+secretGenerator:
+  - name: hermes-mac-connection
+    namespace: owi
+    files:
+      - ../../mac/hermes/connection/ssh_config
+      - ../../mac/hermes/connection/known_hosts
+      - ../../mac/hermes/connection/key
+      - ../../mac/hermes/connection/screen
+      - ../../mac/hermes/connection/driver
+# The image of Hermes is only in k8s/hermes/hermes.yaml.
+replacements:
+  - source: {kind: Deployment, name: hermes, fieldPath: "spec.template.spec.containers.[name=hermes].image"}
+    targets:
+      - select: {kind: Deployment, name: hermes}
+        fieldPaths: ["spec.template.spec.initContainers.[name=mac].image"]

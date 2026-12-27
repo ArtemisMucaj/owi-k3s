@@ -8,11 +8,11 @@ configMapGenerator:
   - name: hermes-mac-screen
     namespace: owi
     files:
-      - launcher.sh
-      - show
-      - user-has-control
-      - skill.md
-# The image of Hermes is only in k8s/hermes.yaml.
+      - ../../../mac/hermes/screen/launcher.sh
+      - ../../../mac/hermes/screen/show
+      - ../../../mac/hermes/screen/user-has-control
+      - ../../../mac/hermes/screen/skill.md
+# The image of Hermes is only in k8s/hermes/hermes.yaml.
 replacements:
   - source: {kind: Deployment, name: hermes, fieldPath: "spec.template.spec.containers.[name=hermes].image"}
     targets:
