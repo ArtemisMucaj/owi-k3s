@@ -15,6 +15,7 @@ configMapGenerator:
       - commands/ssh_config
       - commands/common
       - commands/turn
+      - commands/allow-desktop
       - commands/chrome
       - commands/screen
       - commands/launcher.sh

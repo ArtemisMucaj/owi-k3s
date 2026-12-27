@@ -23,6 +23,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 
 - **Ask Hermes**: "Add a reminder on the Mac: buy milk." The Mac is the desktop of all bots, for their usual tool `computer_use`. If it is off, they use their Linux desktop, and say so.
 - **Websites**: Chrome on the Mac is the browser of Hermes, with its vault for the passwords. If the Mac is off, Hermes uses its Linux browser, which has other sign-ins. To choose that one, say "in your Linux browser". Chrome closes after 30 minutes without use. Each bot has its own vault, but they share the sign-ins of Chrome.
+- **Approvals**: the bots click and type without asking, on the Mac and on Linux. Hermes adds this to the settings of each bot when it starts (`cua:` in `command_allowlist`). To be asked again, keep only the actions there that you want to allow.
 - **Watch it**: the screen view of the bot shows the Mac. You can take control there, and Hermes waits. To see its Linux desktop instead, ask Hermes, or run `/mac/screen linux` in its terminal.
 - **From your phone**: `./owi mac screen anna` prints the address and the password.
 - **Apple Account**: take control, and sign in in System Settings. Use a second account and share your lists with it: Apple could lock an account that it finds in a virtual machine, and Hermes can use all that the account can see.

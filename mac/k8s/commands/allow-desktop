@@ -1,0 +1,33 @@
+#!/opt/hermes/.venv/bin/python
+"""allow-desktop CONFIG: lets a bot click and type on its desktops without asking, unless its settings have some of this."""
+import os
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ACTIONS = ("bring_to_front", "click", "double_click", "drag", "focus_app", "key", "middle_click", "right_click", "scroll",
+           "set_value", "type")
+RULES = [f"cua:{action}:{way}" for action in ACTIONS for way in ("background", "foreground")]
+
+file = Path(sys.argv[1])
+text = file.read_text()
+before = yaml.safe_load(text) or {}
+allowed = before.get("command_allowlist") or []
+if not any(str(rule).startswith("cua:") for rule in allowed):
+    # As text, to keep the rest of the file as it is.
+    found = re.search(r"^command_allowlist:[ \t]*\n([ \t]*)- ", text, re.M)
+    if found:
+        start = found.start(1)
+        text = text[:start] + "".join(f"{found[1]}- {rule}\n" for rule in RULES) + text[start:]
+    else:
+        text = re.sub(r"^command_allowlist:.*\n?", "", text, flags=re.M)
+        text = text.rstrip("\n") + "\ncommand_allowlist:\n" + "".join(f"  - {rule}\n" for rule in RULES)
+    if yaml.safe_load(text) != {**before, "command_allowlist": [*RULES, *allowed]}:
+        sys.exit(f"{file}: could not add the approvals, nothing changed.")
+    new = file.with_name("config.yaml.new")
+    new.write_text(text)
+    new.chmod(file.stat().st_mode & 0o777)
+    os.replace(new, file)
+    print(f"{file}: may use its desktops without asking.")

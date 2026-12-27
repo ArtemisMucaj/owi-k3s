@@ -23,6 +23,7 @@ spec:
                 install -D -m 644 -t "$home/plugins/mac" /mac-plugin/*
                 # Once. If you disable it in Hermes, it stays disabled.
                 grep -qE '^ +- mac$' "$home/config.yaml" || HERMES_HOME=${home%/} hermes plugins enable --no-allow-tool-override mac
+                /mac/allow-desktop "$home/config.yaml" || true  # then it asks
               done
           securityContext:
             runAsUser: 10000  # hermes
