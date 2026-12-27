@@ -5,12 +5,12 @@ description: Use the user's Mac. For Apple apps (Reminders, Notes, Calendar, Mes
 
 # Mac
 
-You have two desktops. Your own runs Linux: `computer_use` and `browser_exec` work there. The other one is a Mac (macOS, 1024x768), in a virtual machine next to you. You reach it from your terminal, with the commands in `/mac`.
+You have two desktops. Your own runs Linux: `computer_use` works there. The other one is a Mac (macOS, 1024x768), in a virtual machine next to you. You reach its apps from your terminal, with the commands in `/mac`.
 
 - **Apps**: `/mac/open-app`, `/mac/cua-driver` and `/mac/close-app`.
-- **Websites**: `browser_exec`, in a session that starts with `mac-`. Use the Mac if the user asks for it, or is signed in there. Otherwise, use your own browser.
+- **Websites**: `browser_exec`, which uses Chrome on the Mac.
 
-Everything takes a session: a short label for your task, like `buy-milk`. Use the same one in the whole task, and another one for each task. The Mac has one screen, so one bot uses its apps at a time: the commands wait for your turn. Chrome has no such limit.
+Every command takes a session: a short label for your task, like `buy-milk`. Use the same one in the whole task, and another one for each task. The Mac has one screen, so one bot uses its apps at a time: the commands wait for your turn. Chrome has no such limit.
 
 ## Apps
 
@@ -48,14 +48,10 @@ What you need to know:
 
 ## Websites
 
-Use `browser_exec` with a `session` that starts with `mac-`, like `mac-my-task`: it runs in your own tab of Chrome on the Mac. Everything else works as usual. Without `mac-`, it is your own browser, on Linux.
+`browser_exec` runs in Chrome on the Mac, in your own tab. You need no command of `/mac` for it.
 
-```python
-new_tab("https://example.com")
-wait_for_load()
-print(js("document.body.innerText")[:3000])
-```
-
+- **If the Mac does not answer**, the code runs in your Linux browser, and the output says so. Its tabs and sign-ins are others: open the page again.
+- **To choose Linux**, start the name of the session with `linux-`. Do this to download or upload files: the Mac would keep them on its own disk.
 - **Sign in** with `browser_vault`: open the page with `browser_exec`, then `list`, `fill`, and submit. It fills the page that you used last. If the login is not saved, `save_login` asks the user for it.
 - **When you finish**, run `finish()` in the same session. It closes your tabs, and Chrome if nobody else uses it. Not before a step that needs the page.
 

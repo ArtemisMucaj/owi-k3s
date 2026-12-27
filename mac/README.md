@@ -22,7 +22,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 ## Use it
 
 - **Ask Hermes**: "Add a reminder on the Mac: buy milk."
-- **Websites**: "On the Mac, sign in to example.com." It uses Chrome there, and the vault of Hermes for the password: if it is not saved, Hermes asks you for it. Each bot has its own vault, but they share the sign-ins of Chrome.
+- **Websites**: Chrome on the Mac is the browser of Hermes, with its vault for the passwords. If the Mac is off, Hermes uses its Linux browser, which has other sign-ins. To choose that one, say "in your Linux browser". Chrome closes after 30 minutes without use. Each bot has its own vault, but they share the sign-ins of Chrome.
 - **Watch it**: the screen view of the bot shows the Mac. You can take control there, and Hermes waits. To see its Linux desktop instead, ask Hermes, or run `/mac/screen linux` in its terminal.
 - **From your phone**: `./owi mac screen anna` prints the address and the password.
 - **Apple Account**: take control, and sign in in System Settings. Use a second account and share your lists with it: Apple could lock an account that it finds in a virtual machine, and Hermes can use all that the account can see.
@@ -45,7 +45,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 | `provision/user.sh` | What is different in each: the user, the passwords and the keys |
 | `provision/session.sh` | Checks that Hermes can use it |
 | `k8s/commands/` | The commands of Hermes, in `/mac`, and the skill that explains them |
-| `k8s/plugin/` | Lets the browser tools and the vault of Hermes use Chrome on the Mac |
+| `k8s/plugin/` | Makes Chrome on the Mac the browser of Hermes, and falls back to Linux |
 
 - **No clicks**: Apple's guest agent runs the scripts as root, also in the installer. macOS only starts it in a virtual machine, and Apple refuses accounts there. So a finished Mac no longer sees that it is one.
 - **Protections**: System Integrity Protection is off while the base is built, because only then can a script allow cua-driver to use the screen. It is on in every Mac.
