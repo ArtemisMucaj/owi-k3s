@@ -38,6 +38,7 @@ FILES = {
     "OVMF_VARS-1920x1080.fd": "6ed987af3a3c155be71665f510eae3e007eda9b8b94afd59d45e91c4a11565cc",
     "OpenCore.qcow2": "73395da1ea7649f6a9b0a1a44f20ff6cb3274e040e3dc2248c9d9dc52ff07014",
 }
+DRIVER = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
 DRIVER_VERSION = "0.82.1"  # cua-driver, the same as in Hermes 1.1.1
 DRIVER_SHA256 = "586c628a976251254a5373b388fd96b660208191a82d685d36b9245a4ff4a260"
 DISK = "64G"  # it only grows as it fills
@@ -134,9 +135,9 @@ def machine(folder, *, installer=False):
     """The command that runs a Mac."""
     mac = json.loads((folder / "mac.json").read_text())
     number = mac["number"]
-    ssh = f"hostfwd=tcp:127.0.0.1:{22220 + number}-:22"
+    ssh = f"hostfwd=tcp:127.0.0.1:{ssh_port(number)}-:22"
     if number:
-        ssh += f",hostfwd=tcp:{PODS_GATEWAY}:{22220 + number}-:22"
+        ssh += f",hostfwd=tcp:{PODS_GATEWAY}:{ssh_port(number)}-:22"
     command = [
         "qemu-system-x86_64", "-name", f"mac-{folder.name},process=mac-{folder.name}",
         "-machine", "q35,hpet=off,smm=off,vmport=off,accel=kvm",
@@ -144,7 +145,7 @@ def machine(folder, *, installer=False):
         "-global", "ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off",
         "-device", "isa-applesmc,osk=ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc",
         "-cpu", "host,-pdpe1gb,+hypervisor,vmware-cpuid-freq=on", "-smp", "cores=2,threads=2,sockets=1",
-        "-m", mac["memory"], "-rtc", "base=utc,clock=host", "-device", "virtio-rng-pci",
+        "-m", MEMORY, "-rtc", "base=utc,clock=host", "-device", "virtio-rng-pci",
         # No graphics card: the driver of NVIDIA crashes with the one for macOS. The CPU draws the screen.
         "-vga", "none", "-device", "vmware-svga,vgamem_mb=256", "-display", "none",
         # Its screen, for this machine only, and for the Mac itself.
@@ -225,20 +226,18 @@ class Machine:
         while time.monotonic() < end:
             self.alive()
             try:
-                status, text = self.execute(script)
-                if status == 0:
-                    return text
+                if self.execute(script)[0] == 0:
+                    return
             except (OSError, ValueError, TimeoutError):
                 pass
             time.sleep(5)
         die(f"{what} took more than {minutes} minutes.")
 
-    def do(self, name, *args, wait=900):
+    def do(self, name, *args):
         """Runs a script of provision/, which must succeed."""
-        status, text = self.execute((HERE / "provision" / name).read_text(), *args, wait=wait)
+        status, text = self.execute((HERE / "provision" / name).read_text(), *args, wait=900)
         if status:
             die(f"{name} failed ({status}):\n{text[-3000:]}")
-        return text
 
     def shut_down(self):
         try:
@@ -293,8 +292,9 @@ def new_identity():
 
 def download(folder):
     """The installer of macOS, from Apple, and what starts it on this machine."""
-    text = output("bash", "-c", f"'{vm_tools()}/quickget' macos sequoia 2>&1", cwd=folder,
-                  env={**os.environ, "PATH": f"{vm_tools()}:{os.environ['PATH']}"})
+    tools = vm_tools()
+    text = output("bash", "-c", f"'{tools}/quickget' macos sequoia 2>&1", cwd=folder,
+                  env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"})
     if "Verification passed" not in text:
         die(f"Could not download macOS, or it is not from Apple:\n{text[-1500:]}")
     files = folder / "macos-sequoia"
@@ -321,7 +321,7 @@ def build():
         "https://www.apple.com/legal/sla. It only allows macOS on computers of Apple.")
     download(folder)
     run("qemu-img", "create", "-q", "-f", "qcow2", folder / "disk.qcow2", DISK)
-    (folder / "mac.json").write_text(json.dumps({"number": 0, "memory": MEMORY, "identity": new_identity()}))
+    (folder / "mac.json").write_text(json.dumps({"number": 0, "identity": new_identity()}))
     boot_settings(folder / "OpenCore.qcow2", agent=True, protected=False)
     with Machine(folder, installer=True) as mac:
         say("Starting the installer.")
@@ -332,7 +332,6 @@ def build():
         say("macOS is installed. Adding cua-driver and Chrome, and turning off what Hermes does not need.")
         mac.do("base.sh", DRIVER_VERSION, DRIVER_SHA256)
         mac.shut_down()
-    boot_settings(folder / "OpenCore.qcow2", agent=True, protected=True)
     say("Making the disk smaller.")
     run("qemu-img", "convert", "-O", "qcow2", folder / "disk.qcow2", folder / "small.qcow2")
     (folder / "small.qcow2").replace(folder / "disk.qcow2")
@@ -347,6 +346,11 @@ def number_of(folder):
     return json.loads((folder / "mac.json").read_text())["number"]
 
 
+def ssh_port(number):
+    """Where QEMU forwards the SSH of a Mac, for this machine and its pods."""
+    return 22220 + number
+
+
 def screen_port(number):
     """Where QEMU gives the screen of a Mac, on this machine only."""
     return 5903 + number
@@ -358,7 +362,7 @@ def macs():
 
 
 def find(name):
-    if not (MACS / name / "mac.json").exists() or MACS / name not in macs():
+    if MACS / name not in macs():
         die(f"There is no Mac {name!r}. There are: {', '.join(folder.name for folder in macs()) or 'none'}.")
     return MACS / name
 
@@ -379,11 +383,10 @@ def create(name):
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(mode=0o700)
     run("qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", BASE / "disk.qcow2", folder / "disk.qcow2")
-    for file in ("OpenCore.qcow2", "OVMF_CODE.fd"):
+    for file in ("OpenCore.qcow2", "OVMF_CODE.fd", "OVMF_VARS.fd"):
         shutil.copy(BASE / file, folder)
-    shutil.copy(BASE / "OVMF_VARS.fd", folder)
     identity = new_identity()
-    private(folder / "mac.json", json.dumps({"number": number, "memory": MEMORY, "identity": identity}, indent=2))
+    private(folder / "mac.json", json.dumps({"number": number, "identity": identity}, indent=2))
     for key in ("key", "pods-key"):
         run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"{key}-{name}", "-f", folder / key)
     boot_settings(folder / "OpenCore.qcow2", agent=True, protected=True, identity=identity)
@@ -437,7 +440,7 @@ def ssh_command(name, *command):
     options = ("IdentitiesOnly=yes", "ConnectTimeout=5", "StrictHostKeyChecking=accept-new", "LogLevel=ERROR",
                "ServerAliveInterval=5", "ServerAliveCountMax=3",  # or a lost connection waits for ever
                f"UserKnownHostsFile={folder}/known_hosts")
-    return ["ssh", "-i", str(folder / "key"), "-p", str(22220 + number_of(folder)),
+    return ["ssh", "-i", str(folder / "key"), "-p", str(ssh_port(number_of(folder))),
             *(f"-o{option}" for option in options), "hermes@127.0.0.1", *command]
 
 
@@ -460,7 +463,7 @@ def start(name):
         say("It will stop when you sign out. To let it run without you: sudo loginctl enable-linger $USER")
     systemctl("enable", "--quiet", "--now", f"owi-mac@{name}", check=True)
     say(f"Waiting for {name}.")
-    check = "pgrep -xq Finder && /Applications/CuaDriver.app/Contents/MacOS/cua-driver status | grep -q 'is running'"
+    check = f"pgrep -xq Finder && {DRIVER} status | grep -q 'is running'"
     for _ in range(150):
         if subprocess.run(ssh_command(name, check), capture_output=True).returncode == 0:
             say(f"{name} is on.")
@@ -500,11 +503,13 @@ def status():
 def access(name):
     """How a program in a pod reaches a Mac: all that ../hermes needs to know about it."""
     folder = find(name)
+    number = number_of(folder)
     known = next(line for line in (folder / "known_hosts").read_text().splitlines() if "ssh-ed25519" in line)
     print(json.dumps({
-        "host": PODS_GATEWAY, "port": 22220 + number_of(folder), "user": "hermes", "key": str(folder / "pods-key"),
+        "host": PODS_GATEWAY, "port": ssh_port(number), "user": "hermes", "key": str(folder / "pods-key"),
         "host_key": known.split(" ", 1)[1],
-        "screen": f"10.0.2.2:{screen_port(number_of(folder))}",  # VNC, only from the Mac: so through SSH
+        "screen": f"10.0.2.2:{screen_port(number)}",  # VNC, only from the Mac: so through SSH
+        "driver": DRIVER,
     }))
 
 

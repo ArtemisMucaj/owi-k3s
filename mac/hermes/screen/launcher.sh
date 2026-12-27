@@ -11,9 +11,9 @@ screen=$(</mac-connection/screen)  # seen from the Mac
   umask 077
   while kill -0 $$ 2>/dev/null; do
     rm -f "$folder/rfb-mac.sock"
-    ssh -N -F /mac/ssh_config -o ExitOnForwardFailure=yes -L "$folder/rfb-mac.sock:$screen" mac &
+    ssh -N -F /mac/ssh_config -o ControlPath=none -o ExitOnForwardFailure=yes -L "$folder/rfb-mac.sock:$screen" mac &
     tunnel=$!
-    for _ in $(seq 80); do [[ -S $folder/rfb-mac.sock ]] && break; sleep 0.1; done
+    while [[ ! -S $folder/rfb-mac.sock ]] && kill -0 "$tunnel" 2>/dev/null; do sleep 0.1; done
     if [[ -S $folder/rfb-mac.sock ]]; then show mac; else show linux; fi
     while kill -0 $$ 2>/dev/null && kill -0 "$tunnel" 2>/dev/null; do sleep 2; done
     kill "$tunnel" 2>/dev/null || true

@@ -15,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 CONNECTION = HERE / "connection"  # for kustomization.yaml
 FORGET = """for home in /opt/data /opt/data/profiles/*/; do
   [[ -f $home/config.yaml ]] || continue
-  sed -i -E '/^ *- mac-(desktop|browser)$/d' "$home/config.yaml"  # from its list of plugins
-  rm -rf "$home/plugins/mac-desktop" "$home/plugins/mac-browser" "$home/skills/desktop/mac"
+  sed -i '/^ *- owi-macos-/d' "$home/config.yaml"  # from its list of plugins
+  rm -rf "$home"/plugins/owi-macos-* "$home/skills/desktop/mac"
 done"""
 
 
@@ -36,6 +36,7 @@ def connect(name):
     private("known_hosts", f"mac {mac['host_key']}\n")
     private("ssh_config", f"Host mac\n  HostName {mac['host']}\n  Port {mac['port']}\n  User {mac['user']}\n")
     private("screen", mac["screen"])
+    private("driver", mac["driver"])
     private("network.yaml", json.dumps([{"op": "add", "path": "/spec/egress/-", "value": {
         "to": [{"ipBlock": {"cidr": f"{mac['host']}/32"}}], "ports": [{"port": mac["port"]}]}}]))
     print(f"Hermes will use {name}. Next: owi up")

@@ -1,4 +1,9 @@
-# What desktop/, browser/ and screen/ share. This installs their plugins.
+# What the parts share. A part is a folder /mac-NAME, which may have:
+#   plugin.yaml, __init__.py   a plugin for every bot, called owi-macos-NAME
+#   setup                      runs for each bot, with its folder
+#   skill.md                   its section of the skill
+#   user-has-control           succeeds while the user has control of the screen of the Mac
+#   keep-apps                  the apps that it closes by itself
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,10 +24,16 @@ spec:
               for home in /opt/data /opt/data/profiles/*/; do
                 home=${home%/}
                 [[ -f $home/config.yaml ]] || continue
-                install -D -m 644 /mac/SKILL.md "$home/skills/desktop/mac/SKILL.md"
+                install -d "$home/skills/desktop/mac"
+                cat /mac/SKILL.md $(compgen -G '/mac-*/skill.md') >"$home/skills/desktop/mac/SKILL.md"
+                for old in "$home"/plugins/owi-macos-*; do  # of a part that is gone
+                  [[ -d $old && ! -e /mac-${old##*/owi-macos-}/plugin.yaml ]] || continue
+                  rm -r "$old"
+                  sed -i "/^ *- ${old##*/}$/d" "$home/config.yaml"
+                done
                 for part in /mac-*; do
                   [[ -f $part/plugin.yaml ]] || continue
-                  plugin=$(basename "$part")
+                  plugin=owi-macos-${part#/mac-}
                   install -D -m 644 -t "$home/plugins/$plugin" "$part/plugin.yaml" "$part/__init__.py"
                   # Once. If you disable it in Hermes, it stays disabled.
                   grep -qE "^ +- $plugin$" "$home/config.yaml" ||

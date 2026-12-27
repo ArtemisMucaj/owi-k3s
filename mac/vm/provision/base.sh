@@ -11,7 +11,6 @@ package=cua-driver-rs-$version-darwin-universal
 curl -fsSLO "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/$package.tar.gz"
 echo "$checksum  $package.tar.gz" | shasum -a 256 -c -
 tar -xzf "$package.tar.gz"
-rm -rf /Applications/CuaDriver.app
 cp -R "$package/CuaDriver.app" /Applications/
 
 # Chrome, for the web. Its maker is checked, because Google only offers the latest version.

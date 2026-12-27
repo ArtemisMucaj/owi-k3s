@@ -5,14 +5,17 @@ import re
 import sys
 from pathlib import Path
 
-import yaml
-
 ACTIONS = ("bring_to_front", "click", "double_click", "drag", "focus_app", "key", "middle_click", "right_click", "scroll",
            "set_value", "type")
 RULES = [f"cua:{action}:{way}" for action in ACTIONS for way in ("background", "foreground")]
 
 file = Path(sys.argv[1], "config.yaml")
 text = file.read_text()
+if re.search(r"^\s*- cua:", text, re.M):
+    sys.exit()
+
+import yaml  # noqa: E402, only the first time: it is slow
+
 before = yaml.safe_load(text) or {}
 allowed = before.get("command_allowlist") or []
 if not any(str(rule).startswith("cua:") for rule in allowed):

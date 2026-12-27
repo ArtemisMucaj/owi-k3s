@@ -34,7 +34,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 
 ## The parts
 
-`vm/` has the Macs, and `hermes/` is how Hermes uses one. They only share `vm/macs access NAME`, which says how to reach a Mac: its address, its key and its screen.
+`vm/` has the Macs, and `hermes/` is how Hermes uses one. They only share `vm/macs access NAME`, which says how to reach a Mac: its address, its key, its screen and its driver.
 
 | Folder | What it does | Could be replaced by |
 |---|---|---|
@@ -44,7 +44,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 | `hermes/browser/` | `browser_exec` and the vault use Chrome on the Mac | |
 | `hermes/screen/` | The Mac in the screen view of the bots | [hermes-agent#168134](https://github.com/NousResearch/hermes-agent/pull/168134), screens from a plugin |
 
-**To replace one of the last three**, run `./owi mac disconnect`, delete its folder and its line in `hermes/kustomization.yaml`, then `./owi mac connect anna` and `./owi up`. The others work without it.
+**To replace one of the last three**, delete its folder and its line in `hermes/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/hermes.yaml` says what a part can have.
 
 They are written for Hermes 1.1.1: check them when you update it, and `DRIVER_VERSION` in `vm/macs`.
 

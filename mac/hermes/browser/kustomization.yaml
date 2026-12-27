@@ -10,3 +10,5 @@ configMapGenerator:
       - plugin.yaml
       - __init__.py
       - chrome
+      - keep-apps
+      - skill.md

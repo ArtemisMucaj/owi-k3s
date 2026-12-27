@@ -13,3 +13,4 @@ configMapGenerator:
       - setup
       - turn
       - close-unused-apps
+      - skill.md

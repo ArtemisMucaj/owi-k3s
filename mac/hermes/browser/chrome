@@ -14,7 +14,7 @@ fi
 wait_for_user
 touch "$used"
 setsid flock -n /tmp/mac-chrome.wait "$0" wait >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
-listening() { (exec 3<>/dev/tcp/127.0.0.1/9222) 2>/dev/null && curl -fs -m 5 -o /dev/null http://127.0.0.1:9222/json/version; }
+listening() { curl -fs -m 5 -o /dev/null http://127.0.0.1:9222/json/version; }
 listening && exit
 connect
 ssh -T "${link[@]}" mac 'bash -s' <<'MAC'
@@ -32,5 +32,5 @@ for _ in $(seq 120); do ready && break; sleep 0.5; done
 MAC
 listening && exit
 pkill -u "$(id -u)" -f 'L 127.0.0.1:9222:127.0.0.1:9222' || true
-ssh -F /mac/ssh_config -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:9222:127.0.0.1:9222 mac >/dev/null 2>&1 </dev/null
+ssh "${link[@]}" -o ControlPath=none -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:9222:127.0.0.1:9222 mac >/dev/null 2>&1 </dev/null
 listening || { echo "Chrome did not start on the Mac." >&2; exit 1; }

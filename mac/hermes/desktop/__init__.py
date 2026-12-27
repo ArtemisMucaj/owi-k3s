@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import time
+from pathlib import Path
 
 from tools import computer_use_tool
 from tools.computer_use import cua_backend, schema, tool
@@ -17,13 +18,12 @@ from tools.computer_use.cua_backend_capture import _DESKTOP_SHELL_SENTINELS
 from tools.computer_use.cua_backend_session import _CuaDriverSession
 from tools.registry import registry
 
-DRIVER = ["ssh", "-T", "-F", "/mac/ssh_config", "mac",
-          "/Applications/CuaDriver.app/Contents/MacOS/cua-driver", "mcp", "--legacy-mcp"]
+DRIVER = ["ssh", "-T", "-F", "/mac/ssh_config", "mac", Path("/mac-connection/driver").read_text(), "mcp", "--legacy-mcp"]
 ANOTHER_HAS_THE_TURN = 75
 SCREEN = {"type": "string", "enum": ["mac", "linux"], "default": "mac",
           "description": "Which desktop. Always the same in a task."}
 ABOUT = (
-    " This desktop is the user's Mac (macOS, 1024x768). Start with action='capture', app='Reminders', mode='ax': it opens"
+    " This desktop is the user's Mac (macOS). Start with action='capture', app='Reminders', mode='ax': it opens"
     " the app if needed, and lists its controls. Then act with one program, in the foreground: it returns the controls after"
     " it, and no picture. If they are not enough, capture with mode='vision'. Pop-ups are not in that list: open one and"
     " type in it with the same program. When the task is done, quit the app with key('cmd+q'). If the Mac is not available,"
@@ -70,26 +70,30 @@ class MacBackend(cua_backend.CuaDriverBackend):
         return sorted(super().list_windows(), key=lambda window: not window["title"])
 
     def open_app(self, app):
+        """Opens an app that has no window. Returns whether it has one now."""
         if not (app or "").strip() or app.strip().lower() in {"screen", *_DESKTOP_SHELL_SENTINELS}:
-            return
-        if self._match_windows_for_app(self.list_windows(), app):
-            return
+            return False
         name = "bundle_id" if app.count(".") >= 2 else "name"
         if self._session.call_tool("launch_app", {name: app, "session": self._session_id}).get("isError"):
-            return
+            return False
         end = time.monotonic() + 15
-        while time.monotonic() < end and not self._match_windows_for_app(self.list_windows(), app):
+        while time.monotonic() < end:
+            if self._match_windows_for_app(self.list_windows(), app):
+                return True
             time.sleep(0.2)
+        return False
 
     def _resolve_capture_windows(self, mode, app, pid, window_id):
-        if pid is None and window_id is None:
-            self.open_app(app)
-        return super()._resolve_capture_windows(mode, app, pid, window_id)
+        windows = super()._resolve_capture_windows(mode, app, pid, window_id)
+        if not isinstance(windows, list) and pid is None and window_id is None and self.open_app(app):
+            windows = super()._resolve_capture_windows(mode, app, pid, window_id)
+        return windows
 
     def focus_app(self, app, raise_window=False):
-        self.open_app(app)
-        return super().focus_app(app, raise_window)
-
+        result = super().focus_app(app, raise_window)
+        if not result.ok and self._active_pid is None and self.open_app(app):
+            result = super().focus_app(app, raise_window)
+        return result
 
 
 def turn(session, *give):
@@ -136,10 +140,7 @@ def use_mac():
         key = tool._scoped_sid(session)
         mac, note = args.pop("screen", "mac") != "linux", None
         if mac:
-            mac = key not in on_linux
-            wait = None
-            if mac:
-                mac, wait = turn(name_of(session))
+            mac, wait = (False, None) if key in on_linux else turn(name_of(session))
             if wait:
                 return json.dumps({"ok": False, "error": wait})
             if not mac:

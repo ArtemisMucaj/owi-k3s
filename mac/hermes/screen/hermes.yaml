@@ -18,6 +18,9 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: linux-desktop, mountPath: /linux-desktop}
+        - name: mac  # of ../hermes.yaml, for skill.md
+          volumeMounts:
+            - {name: mac-screen, mountPath: /mac-screen, readOnly: true}
       containers:
         - name: hermes
           volumeMounts:

@@ -11,3 +11,5 @@ Host mac
   ServerAliveInterval 15
   ServerAliveCountMax 4
   LogLevel ERROR
+  # The connection that `common` keeps open. The tunnels have their own.
+  ControlPath /tmp/mac-%i-%C
