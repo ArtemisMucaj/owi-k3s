@@ -1,0 +1,14 @@
+# The address and the port of the Mac are in connection/, which `owi mac connect` writes.
+Include /mac-connection/ssh_config
+Host mac
+  User hermes
+  HostKeyAlias mac
+  IdentityFile /mac-connection/key
+  IdentitiesOnly yes
+  UserKnownHostsFile /mac-connection/known_hosts
+  StrictHostKeyChecking yes
+  BatchMode yes
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+  LogLevel ERROR

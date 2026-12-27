@@ -27,6 +27,7 @@ Usage: $0 <command>
                      also Rakazo, once k8s/rakazo/*.env exist (see k8s/rakazo/*.env.example)
   login              sign in to Mistral Vibe, for the models of openai-endpoint
   tailscale          serve Hermes on your tailnet at https://<machine>:8444
+  mac <command>      a Mac for Hermes, in a virtual machine: run '$0 mac' to see its commands
   status             show what's running
   logs <name>        follow logs: hermes, llama, openai-endpoint, speech-to-speech, parakeet, images,
                      rakazo-api, rakazo-worker or rakazo-web
@@ -183,7 +184,8 @@ up() {
     die "Stop the old llama.cpp service first (k3s takes over its GPU and port):
   systemctl --user disable --now llama-server.service"
   fi
-  kubectl apply -k k8s
+  # With a Mac for Hermes, once `owi mac connect` chose one.
+  if [[ -f mac/k8s/connection/key ]]; then kubectl apply -k mac/k8s; else kubectl apply -k k8s; fi
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
   # What clicks and types on its desktop. It stays on the volume.
   kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \
@@ -268,6 +270,7 @@ case "${1:-}" in
   up) up ;;
   login) login ;;
   tailscale) tailscale_serve ;;
+  mac) exec mac/owi-mac "${@:2}" ;;
   status) status ;;
   logs) logs "${2:-}" ;;
   *) usage; exit 1 ;;

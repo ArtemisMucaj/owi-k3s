@@ -8,3 +8,4 @@ __pycache__/
 parakeet/models/
 k8s/rakazo/*.env
 k8s/rakazo/*.log
+mac/k8s/connection/

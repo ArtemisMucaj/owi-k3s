@@ -32,6 +32,18 @@ Good to know:
 - Only the plugins and skills in use are on. `hermes plugins enable <name>` brings a plugin back. Skills are listed in `skills.external_dirs`, and an update adds no others.
 - `k8s/hermes-config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
 
+### A Mac for Hermes
+
+Hermes can use a Mac too, in a virtual machine: for Reminders, Notes and Calendar, and for websites where you are signed in.
+
+```sh
+./owi mac build            # once, about 1 hour
+./owi mac create anna
+./owi mac connect anna && ./owi up
+```
+
+[mac/README.md](mac/README.md) says what it needs, and how to use it.
+
 ## Rakazo
 
 Fill in `k8s/rakazo/*.env` (see the `.example` files), and `./owi up` deploys it as Rakazo's own k3s guide describes, computers included.

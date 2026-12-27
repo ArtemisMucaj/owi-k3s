@@ -1,0 +1,33 @@
+#!/bin/bash
+# browser SESSION <<'PY' ... PY: uses Chrome of the Mac, with Python. browser SESSION close: closes the tabs of the session.
+# Each session has its own tab, and does not need the screen: several bots can browse at once.
+. /mac/common
+valid_session "${1:-}"
+wait_for_user
+listening() { (exec 3<>/dev/tcp/127.0.0.1/9222) 2>/dev/null && curl -fs -m 5 -o /dev/null http://127.0.0.1:9222/json/version; }
+if ! listening; then
+  connect
+  # -n: the input is the Python of the bot, not for ssh
+  ssh -n -T "${link[@]}" mac 'curl -fs -o /dev/null http://127.0.0.1:9222/json/version || {
+    open -g -a "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir="$HOME/Library/Application Support/Chrome-Hermes" \
+      --no-first-run --no-default-browser-check about:blank
+    for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:9222/json/version && break; sleep 0.5; done; }'
+  pkill -u "$(id -u)" -f 'L 127.0.0.1:9222:127.0.0.1:9222' || true
+  ssh -F /mac/ssh_config -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:9222:127.0.0.1:9222 mac >/dev/null 2>&1 </dev/null
+  listening || { echo "Chrome did not start on the Mac." >&2; exit 1; }
+fi
+export BU_CDP_URL=http://127.0.0.1:9222 BU_NAME="mac-$1" BH_OWNER="mac-$1" BH_CLIENT=owi BH_TMP_DIR=/tmp
+if [[ ${2:-} == close ]]; then
+  # The last one closes Chrome.
+  exec /opt/hermes/.venv/bin/browser-harness <<'PY'
+tabs = [tab for tab in list_tabs() if not tab["url"].startswith(("about:", "chrome:"))]
+if any(tab["owner"] != "you" for tab in tabs):
+    for tab in tabs:
+        if tab["owner"] == "you":
+            close_tab(tab)
+else:
+    cdp("Browser.close")
+print("Closed.")
+PY
+fi
+exec /opt/hermes/.venv/bin/browser-harness

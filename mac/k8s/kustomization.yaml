@@ -1,0 +1,31 @@
+# Everything of k8s/, with a Mac for Hermes. `owi up` uses this once `owi mac connect` wrote connection/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../k8s
+patches:
+  - path: hermes.yaml
+  - path: connection/network.yaml
+    target: {kind: NetworkPolicy, name: hermes}
+configMapGenerator:
+  # The commands that Hermes runs, in /mac.
+  - name: hermes-mac
+    namespace: owi
+    files:
+      - commands/ssh_config
+      - commands/common
+      - commands/cua-driver
+      - commands/open-app
+      - commands/close-app
+      - commands/browser
+      - commands/screen
+      - commands/launcher.sh
+      - commands/SKILL.md
+secretGenerator:
+  - name: hermes-mac-connection
+    namespace: owi
+    files:
+      - connection/ssh_config
+      - connection/known_hosts
+      - connection/key
+      - connection/screen-port

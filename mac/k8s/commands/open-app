@@ -1,0 +1,22 @@
+#!/bin/bash
+# open-app BUNDLE_ID SESSION [URL]: opens an app of the Mac, waits for its window, and shows its controls.
+. /mac/common
+[[ ${1:-} =~ ^[A-Za-z0-9.-]+$ && ${3:-} =~ ^[^\"\'\\]*$ ]] || { echo "Usage: $0 com.apple.reminders my-task [URL]" >&2; exit 1; }
+valid_session "${2:-}"
+connect
+take_turn "$2"
+printf -v arguments '%q ' "$@"
+exec ssh -T "${link[@]}" mac "bash -s -- $arguments" <<'MAC'
+driver=/Applications/CuaDriver.app/Contents/MacOS/cua-driver
+pid=$("$driver" call launch_app "{\"bundle_id\":\"$1\",\"session\":\"$2\"${3:+,\"urls\":[\"$3\"]}}" | sed -n 's/^  "pid": \([0-9]*\).*/\1/p')
+[ -n "$pid" ] || { echo "Could not open $1." >&2; exit 1; }
+for _ in $(seq 50); do
+  window=$("$driver" call list_windows "{\"pid\":$pid,\"session\":\"$2\"}" |
+    awk '/"is_on_screen": true/{shown=1} /"window_id":/{if (shown) {print $2+0; exit}} /^    }/{shown=0}')
+  [ -n "$window" ] && break
+  sleep 0.2
+done
+[ -n "$window" ] || { echo "$1 is running (pid $pid), but shows no window." >&2; exit 1; }
+echo "\"pid\":$pid,\"window_id\":$window,\"session\":\"$2\""
+"$driver" call get_window_state "{\"pid\":$pid,\"window_id\":$window,\"session\":\"$2\",\"max_elements\":150,\"include_screenshot\":false}"
+MAC
