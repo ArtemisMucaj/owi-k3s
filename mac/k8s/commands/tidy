@@ -1,0 +1,24 @@
+#!/bin/bash
+# Quits the apps of the Mac once nobody used them for 5 minutes, neither a bot nor the user. `turn` starts this.
+# Not Chrome, which has its own command. An app with unsaved work asks, and stays open.
+. /mac/common
+used=/tmp/mac-apps.used
+while sleep 60; do
+  [[ -n $(find "$used" -mmin +5) ]] || continue
+  (wait_for_user) 2>/dev/null || { touch "$used"; continue; }
+  (connect && ssh -T "${link[@]}" mac 'bash -s') <<'MAC' 2>/dev/null || continue
+idle=$(ioreg -c IOHIDSystem | awk '/"HIDIdleTime"/{print int($NF / 1000000000); exit}')  # in seconds
+[ "${idle:-0}" -ge 300 ] || exit 1
+osascript -l JavaScript <<'JS'
+ObjC.import('AppKit')
+const keep = ['com.apple.finder', 'com.google.Chrome']
+const apps = $.NSWorkspace.sharedWorkspace.runningApplications
+for (let i = 0; i < apps.count; i++) {
+  const app = apps.objectAtIndex(i)
+  // 0: an app with windows and a menu, not something in the background
+  if (app.activationPolicy == 0 && !keep.includes(ObjC.unwrap(app.bundleIdentifier))) app.terminate
+}
+JS
+MAC
+  exit
+done
