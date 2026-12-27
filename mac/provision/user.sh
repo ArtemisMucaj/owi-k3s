@@ -77,6 +77,11 @@ defaults write /Library/Preferences/.GlobalPreferences AppleLanguages -array en-
 settings write com.apple.universalaccess reduceMotion -bool true
 settings write com.apple.universalaccess reduceTransparency -bool true
 settings write NSGlobalDomain NSAutomaticWindowAnimationsEnabled -bool false
+# What Hermes types stays as it is.
+for key in SpellingCorrection Capitalization PeriodSubstitution DashSubstitution QuoteSubstitution TextCompletion \
+           InlinePrediction; do
+  settings write NSGlobalDomain "NSAutomatic${key}Enabled" -bool false
+done
 settings write NSGlobalDomain NSWindowResizeTime -float 0.001
 settings write com.apple.dock launchanim -bool false
 settings write com.apple.dock autohide -bool true

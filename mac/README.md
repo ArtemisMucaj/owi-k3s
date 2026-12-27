@@ -21,7 +21,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 
 ## Use it
 
-- **Ask Hermes**: "Add a reminder on the Mac: buy milk."
+- **Ask Hermes**: "Add a reminder on the Mac: buy milk." The Mac is the desktop of all bots, for their usual tool `computer_use`. If it is off, they use their Linux desktop, and say so.
 - **Websites**: Chrome on the Mac is the browser of Hermes, with its vault for the passwords. If the Mac is off, Hermes uses its Linux browser, which has other sign-ins. To choose that one, say "in your Linux browser". Chrome closes after 30 minutes without use. Each bot has its own vault, but they share the sign-ins of Chrome.
 - **Watch it**: the screen view of the bot shows the Mac. You can take control there, and Hermes waits. To see its Linux desktop instead, ask Hermes, or run `/mac/screen linux` in its terminal.
 - **From your phone**: `./owi mac screen anna` prints the address and the password.
@@ -44,8 +44,8 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 | `provision/base.sh` | What every Mac shares: cua-driver, Chrome, and less in the background |
 | `provision/user.sh` | What is different in each: the user, the passwords and the keys |
 | `provision/session.sh` | Checks that Hermes can use it |
-| `k8s/commands/` | The commands of Hermes, in `/mac`, and the skill that explains them |
-| `k8s/plugin/` | Makes Chrome on the Mac the browser of Hermes, and falls back to Linux |
+| `k8s/commands/` | What Hermes runs, in `/mac`, and a skill with tips for the apps |
+| `k8s/plugin/` | Makes the Mac the browser and the desktop of Hermes, and falls back to Linux |
 
 - **No clicks**: Apple's guest agent runs the scripts as root, also in the installer. macOS only starts it in a virtual machine, and Apple refuses accounts there. So a finished Mac no longer sees that it is one.
 - **Protections**: System Integrity Protection is off while the base is built, because only then can a script allow cua-driver to use the screen. It is on in every Mac.

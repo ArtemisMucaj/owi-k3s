@@ -1,3 +1,3 @@
 name: mac
-version: "2.0.0"
-description: "The browser of the bots is Chrome on the Mac, or the one on Linux if the Mac does not answer."
+version: "3.0.0"
+description: "The browser and the desktop of the bots are on the Mac, or on Linux if the Mac does not answer."

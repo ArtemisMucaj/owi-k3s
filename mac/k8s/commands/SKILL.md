@@ -1,66 +1,34 @@
 ---
 name: mac
-description: Use the user's Mac. For Apple apps (Reminders, Notes, Calendar, Messages, Safari...), and for websites where the user is signed in on the Mac. Read this before you use the Mac.
+description: Tips for the apps of the user's Mac with computer_use - Reminders, Notes, Calendar and others.
 ---
 
 # Mac
 
-You have two desktops. Your own runs Linux: `computer_use` works there. The other one is a Mac (macOS, 1024x768), in a virtual machine next to you. You reach its apps from your terminal, with the commands in `/mac`.
-
-- **Apps**: `/mac/open-app`, `/mac/cua-driver` and `/mac/close-app`.
-- **Websites**: `browser_exec`, which uses Chrome on the Mac.
-
-Every command takes a session: a short label for your task, like `buy-milk`. Use the same one in the whole task, and another one for each task. The Mac has one screen, so one bot uses its apps at a time: the commands wait for your turn. Chrome has no such limit.
+`computer_use` and `browser_exec` work on the user's Mac (macOS, 1024x768), in a virtual machine next to you. Your own Linux desktop is `screen="linux"`.
 
 ## Apps
 
-1. Open the app. This waits for its window, and prints its ids and its controls:
+Two calls are enough for most tasks. To add a reminder:
 
-   ```sh
-   /mac/open-app com.apple.reminders buy-milk
-   ```
+1. `{"action": "capture", "app": "Reminders", "mode": "ax"}` opens it, and lists its controls.
+2. `{"action": "program", "code": "key('cmd+n');type('buy milk');key('return')"}` returns the controls after it: check them there.
 
-2. Act. Do all you can in one terminal command. To add a reminder, with the ids from step 1:
+Then quit with `{"action": "program", "code": "key('cmd+q')"}`. Leave the app open if the user asks, or if it was open before you.
 
-   ```sh
-   /mac/cua-driver call invoke_menu '{"pid":PID,"window_id":WINDOW,"session":"buy-milk","path":["File","New Reminder"]}'
-   /mac/cua-driver call run_steps '{"session":"buy-milk","observe":{},"steps":[{"tool":"type_text","args":{"pid":PID,"window_id":WINDOW,"text":"buy milk","delivery_mode":"foreground"}},{"tool":"press_key","args":{"pid":PID,"window_id":WINDOW,"key":"return","delivery_mode":"foreground"}}]}'
-   ```
-
-3. Check the controls in its answer, then close the app, which also lets the next bot use the Mac:
-
-   ```sh
-   /mac/close-app PID buy-milk
-   ```
-
-What you need to know:
-
-- `open-app` replaces `launch_app`, `list_windows` and `sleep`. Do not run `describe`: the examples here work.
-- Always type and press keys with `"delivery_mode":"foreground"`. Without it, many apps ignore Return and lose what you typed.
-- To click a control, use the token of its row `[N]`: `{"tool":"click","args":{"pid":PID,"window_id":WINDOW,"element_token":"SNAPSHOT:N"}}`, with the `snapshot_id` of the last answer. An older token does not work.
-- `run_steps` does not take `invoke_menu`: call it on its own, just before.
-- In Reminders, an empty row stays below the new one. Ignore it. To complete one, click the circle before its name.
-- In Notes (`com.apple.Notes`), make a note with File > New Note, then type. It saves by itself.
-- Calendar is `com.apple.iCal`: File > New Event.
-- The controls are quicker to read than a picture. If they do not tell enough: `/mac/cua-driver call get_window_state` with `"include_accessibility_tree":false` gives a screenshot.
-- Leave the app open if the user asks, or if it was open before you.
-- For anything else, the driver has its own guide: `/mac/cua-driver call get_guide '{"topic":"overview"}'`.
+- **Reminders**: an empty row stays below the new one. Ignore it. To complete one, press the circle before its name.
+- **Notes**: `key('cmd+n');wait(700);type('Title');key('return');type('text')`. It saves by itself.
+- **Calendar**: `press(find(/^Add Event$/)[0].index);wait(700);type('Lunch tomorrow at 13:00');key('return');wait(1000)`. The list then has the event, with its date and times.
 
 ## Websites
 
-`browser_exec` runs in Chrome on the Mac, in your own tab. You need no command of `/mac` for it.
-
-- **If the Mac does not answer**, the code runs in your Linux browser, and the output says so. Its tabs and sign-ins are others: open the page again.
-- **To choose Linux**, start the name of the session with `linux-`. Do this to download or upload files: the Mac would keep them on its own disk.
-- **Sign in** with `browser_vault`: open the page with `browser_exec`, then `list`, `fill`, and submit. It fills the page that you used last. If the login is not saved, `save_login` asks the user for it.
-- **When you finish**, run `finish()` in the same session. It closes your tabs, and Chrome if nobody else uses it. Not before a step that needs the page.
-
-Use Safari (`/mac/open-app com.apple.Safari my-task https://example.com`) only if the user asks for it: it is slower, because you use it like any other app.
+- **Sign in** with `browser_vault`: open the page with `browser_exec`, then `list`, `fill`, and submit. If the login is not saved, `save_login` asks the user for it.
+- To download or upload files, use a session of `browser_exec` whose name starts with `linux-`: the Mac would keep them on its own disk.
+- Use Safari only if the user asks for it.
 
 ## The user
 
-- They see the Mac in your screen view, and can take control there. The commands then stop: wait until they hand it back.
-- That view can show your Linux desktop instead: `/mac/screen linux`, and back with `/mac/screen mac`. Tell them to close and open it again.
-- Never type passwords or codes yourself: on websites, use `browser_vault`. For an Apple Account, System Settings or a password in an app, ask them to take control and do it.
+- They see the Mac in your screen view, and can take control there. Your calls are then refused: wait until they hand it back.
+- That view can show your Linux desktop instead: run `/mac/screen linux`, and back with `/mac/screen mac`. Tell them to close and open it again.
+- Never type passwords or codes yourself. For an Apple Account, System Settings or a password in an app, ask them to take control and do it.
 - Ask before you send a message, buy something or delete something.
-- If the Mac does not answer, it is off. Tell them.

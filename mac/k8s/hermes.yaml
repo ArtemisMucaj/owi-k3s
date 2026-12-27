@@ -20,7 +20,7 @@ spec:
               for home in /opt/data /opt/data/profiles/*/; do
                 [[ -f $home/config.yaml ]] || continue
                 install -D -m 644 /mac/SKILL.md "$home/skills/desktop/mac/SKILL.md"
-                install -D -m 644 -t "$home/plugins/mac" /mac-plugin/plugin.yaml /mac-plugin/__init__.py
+                install -D -m 644 -t "$home/plugins/mac" /mac-plugin/*
                 # Once. If you disable it in Hermes, it stays disabled.
                 grep -qE '^ +- mac$' "$home/config.yaml" || HERMES_HOME=${home%/} hermes plugins enable --no-allow-tool-override mac
               done

@@ -8,10 +8,6 @@ connect() {
     { echo "The Mac does not answer. It may be off: the user can start it with 'owi mac start'." >&2; exit 1; }
 }
 
-valid_session() {
-  [[ $1 =~ ^[A-Za-z0-9._-]{1,60}$ ]] || { echo "Give a session: a short label for your task, like buy-milk. The same in every call." >&2; exit 1; }
-}
-
 # Whoever took control of the screen in Hermes may be typing a password.
 wait_for_user() {
   local lease
@@ -39,7 +35,7 @@ take_turn() {
       return
     fi
     exec {lock}>&-
-    ((SECONDS < end)) || { echo "Another bot is using the Mac ($holder). Try again later." >&2; exit 75; }
+    ((SECONDS < end)) || { echo "Another bot is using the Mac. Try again later." >&2; exit 75; }
     sleep 2
   done
 }
