@@ -2,7 +2,7 @@
 
 A session of browser_exec whose name starts with mac- runs in Chrome on the Mac, in its own tab. The other sessions stay
 in the browser of Hermes. browser_vault follows: it fills the page that browser_exec used last, wherever it is.
-Written for Hermes 1.1.1: run `owi mac check` when you update Hermes.
+Written for Hermes 1.1.1: check it when you update Hermes.
 """
 import functools
 import subprocess

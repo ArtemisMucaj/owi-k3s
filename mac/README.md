@@ -52,4 +52,4 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 - **Network**: Hermes reaches its Mac with SSH, and nothing else on this machine. The Mac reaches the internet, but not your network or this machine: it has a firewall, which only its administrator can change. Hermes does not have that password.
 - **Files**: `~/.local/share/owi-macs`, and the passwords in `k8s/desktop.env`. The disks of the Macs need the one of `base`: do not change it.
 - **No graphics card**: the driver of NVIDIA crashes with the one that Quickemu has for macOS. The processor draws the screen.
-- **Hermes updates**: `k8s/commands/launcher.sh`, `k8s/plugin/` and `k8s/hermes.yaml` are written for Hermes 1.1.1. When you update it, run `./owi mac check`, which signs in on a page with a made-up login, and compare `DRIVER_VERSION` in `owi-mac`.
+- **Hermes updates**: `k8s/commands/launcher.sh`, `k8s/plugin/` and `k8s/hermes.yaml` are written for Hermes 1.1.1. Check them when you update it, and `DRIVER_VERSION` in `owi-mac`.

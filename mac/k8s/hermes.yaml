@@ -40,7 +40,6 @@ spec:
         - name: hermes
           volumeMounts:
             - {name: mac, mountPath: /mac, readOnly: true}
-            - {name: mac-plugin, mountPath: /mac-plugin, readOnly: true}
             - {name: mac-connection, mountPath: /mac-connection, readOnly: true}
             - {name: linux-desktop, mountPath: /linux-desktop, readOnly: true}
             - {name: mac, mountPath: /opt/hermes/bots/desktop/launcher.sh, subPath: launcher.sh, readOnly: true}

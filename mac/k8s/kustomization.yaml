@@ -27,7 +27,6 @@ configMapGenerator:
     files:
       - plugin/plugin.yaml
       - plugin/__init__.py
-      - plugin/check.py
 secretGenerator:
   - name: hermes-mac-connection
     namespace: owi
