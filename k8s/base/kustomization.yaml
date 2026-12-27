@@ -11,38 +11,45 @@ resources:
   - speech-to-speech.yaml
   - images.yaml
   - hermes.yaml
-  - ../plugins
 
+# k8s/ only has manifests. The files below are outside of it, so `kubectl apply -k` refuses them: use `owi up`.
 configMapGenerator:
   # The llama.cpp router's model presets.
   - name: llama-models
     namespace: owi
     files:
-      - models.ini=llama-models.ini
+      - ../../services/llama/models.ini
   # Who speaks.
   - name: voices
     namespace: owi
     files:
-      - voices.yaml
+      - ../../services/parakeet/voices.yaml
   # What Hermes starts with.
   - name: hermes-config
     namespace: owi
     files:
-      - config.yaml=hermes-config.yaml
+      - ../../services/hermes/config.yaml
+      - ../../services/hermes/prepare.sh
+  # Its plugin for live calls.
+  - name: hermes-realtime
+    namespace: owi
+    files:
+      - ../../plugins/realtime/plugin.yaml
+      - ../../plugins/realtime/__init__.py
   # What starts speech-to-speech, and lets the live calls of Hermes in.
   - name: realtime
     namespace: owi
     files:
-      - realtime.py
+      - ../../services/speech-to-speech/realtime.py
 
-# Secrets come from k8s/.env and k8s/hermes.env (git-ignored); see the .example files.
+# Secrets come from .env and services/hermes/.env (git-ignored); see the .example files.
 secretGenerator:
   - name: owi
     namespace: owi
     envs:
-      - .env
+      - ../../.env
   # Apart, so that a new key here does not restart the others.
   - name: hermes
     namespace: owi
     envs:
-      - hermes.env
+      - ../../services/hermes/.env

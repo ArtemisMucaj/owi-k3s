@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CONNECTION = HERE / "connection"  # for kustomization.yaml
+CONNECTION = HERE / "connection"  # for k8s/mac/
 FORGET = """for home in /opt/data /opt/data/profiles/*/; do
   [[ -f $home/config.yaml ]] || continue
   sed -i '/^ *- owi-macos-/d' "$home/config.yaml"  # from its list of plugins

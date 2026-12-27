@@ -13,11 +13,22 @@ sudo ./owi install          # NVIDIA Container Toolkit + k3s
 
 Run `./owi` to see the other commands.
 
+## The folders
+
+| Folder | What is in it |
+|---|---|
+| `k8s/` | The Kubernetes manifests, and nothing else: `base/` is everything, `mac/` adds [a Mac](mac/README.md), `k3s/` is for k3s itself |
+| `services/` | One folder for each service: its code, its Dockerfile and its settings |
+| `plugins/` | The plugins of Hermes |
+| `mac/` | The Mac for Hermes, optional |
+
+The manifests load files from the other folders, so `kubectl apply -k` does not work: use `./owi up`.
+
 ## Hermes
 
 `./owi up` deploys [Hermes Agent](https://github.com/NousResearch/hermes-agent), and `./owi tailscale` serves it.
 
-- **Web app**: `https://<machine>.<tailnet>.ts.net:8444`, on this machine too. Sign in as `admin`, with the password from `grep AUTH_PASSWORD k8s/hermes.env | cut -d= -f2-`.
+- **Web app**: `https://<machine>.<tailnet>.ts.net:8444`, on this machine too. Sign in as `admin`, with the password from `grep AUTH_PASSWORD services/hermes/.env | cut -d= -f2-`.
 - **Phone app**: connect it to the same address.
 
 Good to know:
@@ -30,7 +41,7 @@ Good to know:
 - Keep the plugin `dashboard_auth/basic` on: without it, nobody can sign in to the web app.
 - It has `gh`. To let it use GitHub, ask it to sign in.
 - Only the plugins and skills in use are on. `hermes plugins enable <name>` brings a plugin back. Skills are listed in `skills.external_dirs`, and an update adds no others.
-- `k8s/hermes-config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
+- `services/hermes/config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
 
 ### A Mac for Hermes
 
@@ -51,7 +62,7 @@ Local models handle speech, in calls, for dictation and for reading answers alou
 - **NeuTTS Mini 1** speaks. It is free for personal use, and for companies with less than $1 million in yearly revenue.
 - **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** speaks too, with more voices. It uses about 1 GB of memory.
 
-Each of them leaves the memory after 10 minutes without use, and loads again when you need it. So the first words after a break take a few seconds longer. A live call loads them as soon as it starts. To change the time: `IDLE_MINUTES` in `k8s/parakeet.yaml`.
+Each of them leaves the memory after 10 minutes without use, and loads again when you need it. So the first words after a break take a few seconds longer. A live call loads them as soon as it starts. To change the time: `IDLE_MINUTES` in `k8s/base/parakeet.yaml`.
 
 `./owi build` downloads them, with the `hf` command. NeuTTS needs a Hugging Face account, so before the first build:
 
@@ -63,7 +74,7 @@ Good to know:
 - The microphone only works over HTTPS, so use the Tailscale address.
 - It speaks French and English, and picks the language of each sentence from its words.
 - There are two voices, `female` and `male`. Hermes uses `female`. To change it: `hermes config set tts.openai.voice male`, and `voice.elevenlabs_live.voice` for live calls.
-- `k8s/voices.yaml` says who speaks for each of them, in French and in English, and with which engine. Change it, or add voices, then run `./owi up`.
+- `services/parakeet/voices.yaml` says who speaks for each of them, in French and in English, and with which engine. Change it, or add voices, then run `./owi up`.
 - Each sentence is always spoken by someone of its language. If a voice has nobody for it, the first one in the file that does takes over.
 
 ### Live calls
@@ -73,7 +84,7 @@ In a live call you talk freely and can interrupt. [speech-to-speech](https://git
 - It needs the Vibe sign-in: `./owi login`.
 - Expect 2 to 3 seconds before a reply, and more for a real question.
 - One call at a time.
-- To change the small model, edit `--model_name` in `k8s/speech-to-speech.yaml`.
+- To change the small model, edit `--model_name` in `k8s/base/speech-to-speech.yaml`.
 
 ## Pictures
 

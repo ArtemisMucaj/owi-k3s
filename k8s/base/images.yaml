@@ -1,4 +1,4 @@
-# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (images/image_proxy.py).
+# Pictures: FLUX.3 Klein in stable-diffusion.cpp. It takes turns with llama.cpp on the GPU (services/images/image_proxy.py).
 # The image server only runs while it draws: idle, it would still hold 680 MB of the GPU.
 apiVersion: apps/v1
 kind: Deployment
