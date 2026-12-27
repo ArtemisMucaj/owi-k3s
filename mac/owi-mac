@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MACS = Path(os.environ.get("OWI_MACS", "~/.local/share/owi-macs")).expanduser()
 BASE = MACS / "base"
+PASSWORDS = HERE.parent / "k8s/mac.env"  # not for the pods: Hermes must not know them
 PODS_GATEWAY = "10.42.0.1"  # this machine, seen from the pods of k3s
 
 # Quickemu downloads macOS from Apple and checks it, and makes the serial numbers. Its command does not start the Macs.
@@ -70,6 +71,28 @@ def private(path, text):
 
 def new_password(length):
     return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(length))
+
+
+def password_of(name, kind, *, generate=False):
+    """The password of a Mac, or of its screen, from k8s/mac.env. kind: MAC or SCREEN."""
+    key = f"{kind}_PASSWORD_{name.upper().replace('-', '_')}"
+    lines = PASSWORDS.read_text().splitlines() if PASSWORDS.exists() else []
+    password = next((line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")), "")
+    if not password:
+        if not generate:
+            die(f"Set {key} in {PASSWORDS}.")
+        password = new_password(16 if kind == "MAC" else 8)
+        lines = [line for line in lines if not line.startswith(f"{key}=")] + [f"{key}={password}"]
+        new = PASSWORDS.with_name("mac.env.new")
+        private(new, "\n".join(lines) + "\n")
+        new.replace(PASSWORDS)
+    if not (password.isascii() and password.isprintable()) or password.startswith("-"):
+        die(f"{key} can only have letters without accents, digits and signs, and not start with -.")
+    if kind == "MAC" and len(password) < 4:
+        die(f"{key} needs 4 characters or more.")
+    if kind == "SCREEN" and len(password) > 8:
+        die(f"{key} can have 8 characters at most: VNC ignores the others.")
+    return password
 
 
 # --- The boot loader ---------------------------------------------------------------------------------------------
@@ -355,6 +378,7 @@ def create(name):
         die(f"{name} exists.")
     if not BASE.exists():
         die("Build the base first: owi mac build")
+    password, _ = (password_of(name, kind, generate=True) for kind in ("MAC", "SCREEN"))
     check_memory(4.5)
     used = {number_of(folder) for folder in macs()}
     number = next(number for number in range(1, 100) if number not in used)
@@ -365,10 +389,8 @@ def create(name):
     for file in ("OpenCore.qcow2", "OVMF_CODE.fd"):
         shutil.copy(BASE / file, folder)
     shutil.copy(BASE / "OVMF_VARS.fd", folder)
-    identity, password = new_identity(), new_password(16)
+    identity = new_identity()
     private(folder / "mac.json", json.dumps({"number": number, "memory": MEMORY, "identity": identity}, indent=2))
-    private(folder / "password", password)
-    private(folder / "screen-password", new_password(8))
     for key in ("key", "hermes-key"):
         run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"{key}-{name}", "-f", folder / key)
     boot_settings(folder / "OpenCore.qcow2", agent=True, protected=True, identity=identity)
@@ -470,7 +492,7 @@ def run_machine(name):
 
 def lock_screen_access(name):
     """QEMU only takes the password of the screen once it runs."""
-    folder = MACS / name
+    folder, password = MACS / name, password_of(name, "SCREEN")
     for _ in range(50):
         try:
             with socket.socket(socket.AF_UNIX) as line:
@@ -479,7 +501,7 @@ def lock_screen_access(name):
                 answers = line.makefile("r")
                 answers.readline()
                 for question in ({"execute": "qmp_capabilities"}, {"execute": "set_password", "arguments": {
-                        "protocol": "vnc", "display": "phone", "password": (folder / "screen-password").read_text()}}):
+                        "protocol": "vnc", "display": "phone", "password": password}}):
                     line.sendall(json.dumps(question).encode() + b"\n")
                     while "event" in (answer := json.loads(answers.readline())):
                         pass
@@ -492,9 +514,8 @@ def lock_screen_access(name):
 
 
 def shut_down(name):
-    folder = MACS / name
-    command = ssh_command(name, "IFS= read -r p; echo \"$p\" | sudo -S -p '' shutdown -h now")
-    subprocess.run(command, text=True, capture_output=True, input=(folder / "password").read_text() + "\n")
+    command = ssh_command(name, "IFS= read -r p; printf '%s\\n' \"$p\" | sudo -S -p '' shutdown -h now")
+    subprocess.run(command, text=True, capture_output=True, input=password_of(name, "MAC") + "\n")
     main = os.environ.get("MAINPID")
     while main and Path(f"/proc/{main}").exists():
         time.sleep(0.5)
@@ -510,6 +531,8 @@ def status():
 def screen(name):
     folder = find(name)
     number = number_of(folder)
+    if is_running(name):
+        lock_screen_access(name)  # the password in k8s/mac.env may be new
     viewer = MACS / "viewer"
     if not viewer.exists():
         run("git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", "v1.7.0",
@@ -522,8 +545,8 @@ def screen(name):
   sudo tailscale serve --bg --https=8445 http://127.0.0.1:6080
   sudo tailscale serve --bg --https=8445 --set-path /{name} http://127.0.0.1:{5700 + number}
 Then open: https://{host}:8445/vnc.html?path={name}&resize=scale
-Password of the screen: {(folder / 'screen-password').read_text()}
-Password of the Mac, if it asks: {(folder / 'password').read_text()}""")
+Password of the screen: {password_of(name, "SCREEN")}
+Password of the Mac, if it asks: {password_of(name, "MAC")}""")
 
 
 def connect(name):
@@ -548,7 +571,7 @@ def delete(name):
         die("Nothing was deleted.")
     stop(name)
     shutil.rmtree(folder)
-    say(f"{name} is deleted.")
+    say(f"{name} is deleted. Its passwords stay in k8s/mac.env.")
 
 
 COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status, "screen": screen,
