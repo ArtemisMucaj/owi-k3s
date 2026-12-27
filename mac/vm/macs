@@ -7,6 +7,7 @@
   stop NAME        shut it down, and do not start it with this machine
   status           the Macs, and whether they run
   ssh NAME [CMD]   a shell in it, or one command
+  update-driver NAME   give it the cua-driver of DRIVER_VERSION. Its sign-ins stay
   delete NAME      delete it, with everything in it
 
 Each Mac is a folder of ~/.local/share/owi-macs (or $OWI_MACS). ../README.md says how it works.
@@ -39,7 +40,7 @@ FILES = {
     "OpenCore.qcow2": "73395da1ea7649f6a9b0a1a44f20ff6cb3274e040e3dc2248c9d9dc52ff07014",
 }
 DRIVER = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
-DRIVER_VERSION = "0.82.1"  # cua-driver, the same as in Hermes 1.1.1
+DRIVER_VERSION = "0.82.1"  # the one of Hermes 1.1.1, in its pm/lock.json. Hermes may not work with a newer one
 DRIVER_SHA256 = "586c628a976251254a5373b388fd96b660208191a82d685d36b9245a4ff4a260"
 DISK = "64G"  # it only grows as it fills
 MEMORY = "4G"
@@ -330,7 +331,8 @@ def build():
         say("Installing macOS. This takes about 50 minutes.")
         mac.until(IN_SETUP, 180, "Installing macOS")
         say("macOS is installed. Adding cua-driver and Chrome, and turning off what Hermes does not need.")
-        mac.do("base.sh", DRIVER_VERSION, DRIVER_SHA256)
+        mac.do("driver.sh", DRIVER_VERSION, DRIVER_SHA256)
+        mac.do("base.sh")
         mac.shut_down()
     say("Making the disk smaller.")
     run("qemu-img", "convert", "-O", "qcow2", folder / "disk.qcow2", folder / "small.qcow2")
@@ -397,6 +399,7 @@ def create(name):
         say("Starting the new Mac.")
         mac.until(IN_SETUP, 15, "Starting the new Mac")
         say("Creating its user.")
+        mac.do("driver.sh", DRIVER_VERSION, DRIVER_SHA256)  # the base may have an older one
         mac.do("user.sh", password, keys, zone, region, str(screen_port(number)))
         mac.shut_down()
     # From here on, macOS does not see that it is a virtual machine, so that Apple accepts an account.
@@ -404,7 +407,7 @@ def create(name):
     folder.rename(MACS / name)
     start(name)
     say("First session of the user.")
-    print(ssh(name, "bash -s", input=(HERE / "provision/session.sh").read_text()))
+    check(name)
     say(f"{name} is ready. Next: owi mac connect {name}")
 
 
@@ -500,6 +503,20 @@ def status():
         print(f"{folder.name}: {'on' if is_running(folder.name) else 'off'}, {size:.1f} GB on top of the base")
 
 
+def check(name):
+    print(ssh(name, "bash -s", input=(HERE / "provision/session.sh").read_text()))
+
+
+def update_driver(name):
+    find(name)
+    say(f"Installing cua-driver {DRIVER_VERSION} in {name}, unless it has it.")
+    # The first line is the password, for sudo, and the rest is the script.
+    command = (f"IFS= read -r p; script=$(cat); printf '%s\\n' \"$p\" | "
+               f"sudo -S -p '' bash -c \"$script\" driver.sh {DRIVER_VERSION} {DRIVER_SHA256}")
+    ssh(name, command, input=f"{password_of(name)}\n{(HERE / 'provision/driver.sh').read_text()}")
+    check(name)
+
+
 def access(name):
     """How a program in a pod reaches a Mac: all that ../hermes needs to know about it."""
     folder = find(name)
@@ -522,7 +539,7 @@ def delete(name):
     say(f"{name} is deleted. Its passwords stay in mac/vm/desktop.env.")
 
 
-COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status,
+COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status, "update-driver": update_driver,
             "delete": delete,
             # For ../hermes, and for systemd
             "access": access, "run": run_machine, "shut-down": shut_down}

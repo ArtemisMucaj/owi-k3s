@@ -1,17 +1,9 @@
 # In a new macOS that nobody has set up, as root, while its protections are off: what every Mac shares.
-# Arguments: the version of cua-driver, and its checksum.
+# driver.sh ran before.
 set -euo pipefail
-version=$1 checksum=$2
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-
-# cua-driver, which sees and uses the apps.
-package=cua-driver-rs-$version-darwin-universal
-curl -fsSLO "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/$package.tar.gz"
-echo "$checksum  $package.tar.gz" | shasum -a 256 -c -
-tar -xzf "$package.tar.gz"
-cp -R "$package/CuaDriver.app" /Applications/
 
 # Chrome, for the web. Its maker is checked, because Google only offers the latest version.
 curl -fsSLO https://dl.google.com/dl/chrome/mac/universal/stable/gcem/GoogleChrome.pkg

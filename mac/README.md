@@ -46,7 +46,9 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 
 **To replace one of the last three**, delete its folder and its line in `hermes/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/hermes.yaml` says what a part can have.
 
-They are written for Hermes 1.1.1: check them when you update it, and `DRIVER_VERSION` in `vm/macs`.
+They are written for Hermes 1.1.1: check them when you update it.
+
+**cua-driver**, with which Hermes sees and clicks, must have the version that Hermes expects: not a newer one. When you update Hermes, take the version from its `pm/lock.json`, set `DRIVER_VERSION` and `DRIVER_SHA256` in `vm/macs`, and run `./owi mac update-driver anna`. It takes seconds, and the sign-ins stay.
 
 **To remove it all from Hermes**, run `./owi mac disconnect` and `./owi up`. Only the approvals stay. `./owi mac delete anna` deletes the Mac itself. In the repository, it is this folder, the lines with `mac` in `owi`, and a link in the README.
 
