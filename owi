@@ -8,8 +8,8 @@ OPENAI_ENDPOINT_IMAGE=openai-endpoint:local
 SPEECH_TO_SPEECH_IMAGE=speech-to-speech:local
 PARAKEET_IMAGE=parakeet:local
 IMAGES_IMAGE=images:local
-IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/base/images.yaml mounts
-VOICE_MODELS=/home/amucaj/.cache/voice-models  # the folder k8s/base/parakeet.yaml mounts
+IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/hermes/images.yaml mounts
+VOICE_MODELS=/home/amucaj/.cache/voice-models  # the folder k8s/hermes/parakeet.yaml mounts
 NS=owi
 ENV_FILE=.env
 HERMES_ENV_FILE=services/hermes/.env
@@ -49,7 +49,7 @@ install() {
   fi
 
   # Before k3s starts, so Traefik never takes port 443.
-  command install -D -m 0600 k8s/k3s/traefik-config.yaml /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
+  command install -D -m 0600 k8s/traefik/traefik-config.yaml /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
   # The kubeconfig is readable by the group of the user who ran sudo, so kubectl works without sudo.
   curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - \
     --write-kubeconfig-mode 640 --write-kubeconfig-group "$(id -gn "${SUDO_USER:-root}")"
@@ -195,7 +195,7 @@ up() {
   systemctl --user disable --now llama-server.service"
   fi
   # With a Mac for Hermes, once `owi mac connect` chose one: see mac/README.md.
-  if [[ -f mac/hermes/connection/key ]]; then apply k8s/mac; else apply k8s/base; fi
+  if [[ -f mac/hermes/connection/key ]]; then apply k8s/hermes-macos-desktop; else apply k8s/hermes; fi
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
   # What clicks and types on its desktop. It stays on the volume.
   kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \

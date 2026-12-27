@@ -1,4 +1,4 @@
-# Prepares the volume of Hermes, as root, before it starts (k8s/base/hermes.yaml).
+# Prepares the volume of Hermes, as root, before it starts (k8s/hermes/hermes.yaml).
 if [ ! -e /opt/data/config.yaml ]; then
   install -m 600 -o hermes -g hermes /config/config.yaml /opt/data/config.yaml
   # Hermes does not add its own skills: config.yaml lists the ones to use.

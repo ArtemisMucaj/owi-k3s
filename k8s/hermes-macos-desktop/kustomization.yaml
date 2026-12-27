@@ -1,8 +1,8 @@
-# Everything of base/, and a Mac for Hermes. `owi up` uses this once `owi mac connect` wrote mac/hermes/connection/.
+# Everything of k8s/hermes/, and a Mac for Hermes. `owi up` uses this once `owi mac connect` wrote mac/hermes/connection/.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../base
+  - ../hermes
 # Each one works without the others: to remove it, delete its line, its folder here and the one in mac/hermes/.
 components:
   - desktop
@@ -30,7 +30,7 @@ secretGenerator:
       - ../../mac/hermes/connection/key
       - ../../mac/hermes/connection/screen
       - ../../mac/hermes/connection/driver
-# The image of Hermes is only in base/hermes.yaml.
+# The image of Hermes is only in k8s/hermes/hermes.yaml.
 replacements:
   - source: {kind: Deployment, name: hermes, fieldPath: "spec.template.spec.containers.[name=hermes].image"}
     targets:

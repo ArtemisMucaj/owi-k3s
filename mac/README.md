@@ -34,7 +34,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 
 ## The parts
 
-`vm/` has the Macs, and `hermes/` is how Hermes uses one. They only share `vm/macs access NAME`, which says how to reach a Mac: its address, its key, its screen and its driver. The Kubernetes manifests of `hermes/` are in `k8s/mac/`.
+`vm/` has the Macs, and `hermes/` is how Hermes uses one. They only share `vm/macs access NAME`, which says how to reach a Mac: its address, its key, its screen and its driver. The Kubernetes manifests of `hermes/` are in `k8s/hermes-macos-desktop/`.
 
 | Folder | What it does | Could be replaced by |
 |---|---|---|
@@ -44,13 +44,13 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 | `hermes/browser/` | `browser_exec` and the vault use Chrome on the Mac | |
 | `hermes/screen/` | The Mac in the screen view of the bots | [hermes-agent#168134](https://github.com/NousResearch/hermes-agent/pull/168134), screens from a plugin |
 
-**To replace one of the last three**, delete its folder here and in `k8s/mac/`, and its line in `k8s/mac/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/install` says what a part can have.
+**To replace one of the last three**, delete its folder here and in `k8s/hermes-macos-desktop/`, and its line in `k8s/hermes-macos-desktop/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/install` says what a part can have.
 
 They are written for Hermes 1.1.1: check them when you update it.
 
 **cua-driver**, with which Hermes sees and clicks, must have the version that Hermes expects: not a newer one. When you update Hermes, take the version from its `pm/lock.json`, set `DRIVER_VERSION` and `DRIVER_SHA256` in `vm/macs`, and run `./owi mac update-driver anna`. It takes seconds, and the sign-ins stay.
 
-**To remove it all from Hermes**, run `./owi mac disconnect` and `./owi up`. Only the approvals stay. `./owi mac delete anna` deletes the Mac itself. In the repository, it is this folder, `k8s/mac/`, the lines with `mac` in `owi`, and what the README says about it.
+**To remove it all from Hermes**, run `./owi mac disconnect` and `./owi up`. Only the approvals stay. `./owi mac delete anna` deletes the Mac itself. In the repository, it is this folder, `k8s/hermes-macos-desktop/`, the lines with `mac` in `owi`, and what the README says about it.
 
 ## Good to know
 

@@ -17,7 +17,7 @@ Run `./owi` to see the other commands.
 
 | Folder | What is in it |
 |---|---|
-| `k8s/` | The Kubernetes manifests, and nothing else: `base/` is everything, `mac/` adds [a Mac](mac/README.md), `k3s/` is for k3s itself |
+| `k8s/` | The Kubernetes manifests, and nothing else: `hermes/` is Hermes with all its services, `hermes-macos-desktop/` connects it to [its Mac](mac/README.md), `traefik/` is a setting that `./owi install` gives to k3s |
 | `services/` | One folder for each service: its code, its Dockerfile and its settings |
 | `plugins/` | The plugins of Hermes |
 | `mac/` | The Mac for Hermes, optional |
@@ -62,7 +62,7 @@ Local models handle speech, in calls, for dictation and for reading answers alou
 - **NeuTTS Mini 1** speaks. It is free for personal use, and for companies with less than $1 million in yearly revenue.
 - **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** speaks too, with more voices. It uses about 1 GB of memory.
 
-Each of them leaves the memory after 10 minutes without use, and loads again when you need it. So the first words after a break take a few seconds longer. A live call loads them as soon as it starts. To change the time: `IDLE_MINUTES` in `k8s/base/parakeet.yaml`.
+Each of them leaves the memory after 10 minutes without use, and loads again when you need it. So the first words after a break take a few seconds longer. A live call loads them as soon as it starts. To change the time: `IDLE_MINUTES` in `k8s/hermes/parakeet.yaml`.
 
 `./owi build` downloads them, with the `hf` command. NeuTTS needs a Hugging Face account, so before the first build:
 
@@ -84,7 +84,7 @@ In a live call you talk freely and can interrupt. [speech-to-speech](https://git
 - It needs the Vibe sign-in: `./owi login`.
 - Expect 2 to 3 seconds before a reply, and more for a real question.
 - One call at a time.
-- To change the small model, edit `--model_name` in `k8s/base/speech-to-speech.yaml`.
+- To change the small model, edit `--model_name` in `k8s/hermes/speech-to-speech.yaml`.
 
 ## Pictures
 
