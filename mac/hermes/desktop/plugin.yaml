@@ -1,0 +1,3 @@
+name: mac-desktop
+version: "1.0.0"
+description: "computer_use drives the Mac, or the Linux desktop if the Mac is not available."

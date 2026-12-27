@@ -185,7 +185,7 @@ up() {
   systemctl --user disable --now llama-server.service"
   fi
   # With a Mac for Hermes, once `owi mac connect` chose one: see mac/README.md.
-  if [[ -f mac/k8s/connection/key ]]; then kubectl apply -k mac/k8s; else kubectl apply -k k8s; fi
+  if [[ -f mac/hermes/connection/key ]]; then kubectl apply -k mac/hermes; else kubectl apply -k k8s; fi
   kubectl -n "$NS" rollout status deployment/hermes --timeout=15m
   # What clicks and types on its desktop. It stays on the volume.
   kubectl -n "$NS" exec deployment/hermes -c hermes -- sh -c \

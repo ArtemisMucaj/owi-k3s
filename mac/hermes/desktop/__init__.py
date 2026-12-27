@@ -1,6 +1,7 @@
 """The desktop of the Mac, for computer_use.
 
 Hermes drives a desktop with cua-driver. This uses the one of the Mac, through SSH, as Hermes does for its sandboxes.
+Written for Hermes 1.1.1: check it when you update Hermes.
 """
 import contextvars
 import functools
@@ -94,8 +95,8 @@ class MacBackend(cua_backend.CuaDriverBackend):
 def turn(session, *give):
     """The Mac has one screen, so one task uses it at a time. Returns whether it answers, and why to wait."""
     try:
-        done = subprocess.run(["/mac/turn", session, *give], stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                              timeout=120)
+        done = subprocess.run(["/mac-desktop/turn", session, *give], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, timeout=120)
     except (subprocess.TimeoutExpired, OSError):
         return False, None
     return done.returncode == 0, done.stderr.strip() if done.returncode == ANOTHER_HAS_THE_TURN else None
@@ -170,3 +171,11 @@ def use_mac():
     tool._capture_after_mode = lambda: "ax" if on_mac.get() else look()
     tool._new_backend = lambda mode: MacBackend() if on_mac.get() else new_backend(mode)
     tool.handle_computer_use = computer_use_tool.handle_computer_use = use_with_mac
+
+
+def register(ctx):
+    # Every bot of this Hermes loads this plugin, but they share the tools: the first one changes them for all.
+    if not hasattr(tool, "mac_answered"):
+        use_mac()
+        tool.mac_answered = answered
+    ctx.register_hook("on_session_end", tool.mac_answered)  # after each answer

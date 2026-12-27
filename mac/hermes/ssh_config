@@ -1,7 +1,6 @@
-# The address and the port of the Mac are in connection/, which `owi mac connect` writes.
+# The rest is in connection/, which `owi mac connect` writes.
 Include /mac-connection/ssh_config
 Host mac
-  User hermes
   HostKeyAlias mac
   IdentityFile /mac-connection/key
   IdentitiesOnly yes

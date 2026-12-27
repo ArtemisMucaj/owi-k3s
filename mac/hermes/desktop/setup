@@ -1,5 +1,5 @@
 #!/opt/hermes/.venv/bin/python
-"""allow-desktop CONFIG: lets a bot click and type on its desktops without asking, unless its settings have some of this."""
+"""setup HOME: lets a bot click and type on its desktops without asking, unless its settings have some of this."""
 import os
 import re
 import sys
@@ -11,7 +11,7 @@ ACTIONS = ("bring_to_front", "click", "double_click", "drag", "focus_app", "key"
            "set_value", "type")
 RULES = [f"cua:{action}:{way}" for action in ACTIONS for way in ("background", "foreground")]
 
-file = Path(sys.argv[1])
+file = Path(sys.argv[1], "config.yaml")
 text = file.read_text()
 before = yaml.safe_load(text) or {}
 allowed = before.get("command_allowlist") or []

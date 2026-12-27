@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts Chrome on the Mac, and lets Hermes reach it at 127.0.0.1:9222. The plugin mac runs this before each use.
+# Starts Chrome on the Mac, and lets Hermes reach it at 127.0.0.1:9222. The plugin runs this before each use.
 # Chrome closes after 30 minutes without use: `chrome wait` runs until then.
 . /mac/common
 used=/tmp/mac-chrome.used

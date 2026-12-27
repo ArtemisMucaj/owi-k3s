@@ -1,4 +1,4 @@
-# In a new Mac, as its user, in their first session: checks that Hermes will be able to use it.
+# In a new Mac, as its user, in their first session: checks that cua-driver can use it.
 driver=/Applications/CuaDriver.app/Contents/MacOS/cua-driver
 for _ in $(seq 60); do
   permissions=$("$driver" permissions status 2>&1)

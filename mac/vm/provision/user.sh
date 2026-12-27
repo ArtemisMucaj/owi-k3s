@@ -19,8 +19,8 @@ for i in "${!bytes[@]}"; do printf '%02x' $((0x${bytes[i]} ^ 0x${key[i % 11]}));
 chmod 600 /etc/kcpassword
 defaults write /Library/Preferences/com.apple.loginwindow autoLoginUser hermes
 
-# Hermes may not reach your network, so its Mac may not either: only the internet, and its own screen on the machine
-# that runs it (10.0.2.2). Hermes does not know the password, so it cannot change this. owi-quiet loads it.
+# A bot uses this Mac, and may not reach your network: only the internet, and its own screen on the machine that runs
+# it (10.0.2.2). It does not know the password, so it cannot change this. owi-quiet loads it.
 cat > /etc/owi-firewall.conf <<RULES
 pass quick on lo0 all
 pass in quick proto tcp from any to any port 22 flags any keep state
@@ -77,7 +77,7 @@ defaults write /Library/Preferences/.GlobalPreferences AppleLanguages -array en-
 settings write com.apple.universalaccess reduceMotion -bool true
 settings write com.apple.universalaccess reduceTransparency -bool true
 settings write NSGlobalDomain NSAutomaticWindowAnimationsEnabled -bool false
-# What Hermes types stays as it is.
+# What a bot types stays as it is.
 for key in SpellingCorrection Capitalization PeriodSubstitution DashSubstitution QuoteSubstitution TextCompletion \
            InlinePrediction; do
   settings write NSGlobalDomain "NSAutomatic${key}Enabled" -bool false

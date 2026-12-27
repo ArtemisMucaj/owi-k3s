@@ -32,37 +32,27 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 - **Updates**: macOS does not update by itself. Once a month, take control and open Software Update.
 - **Several people**: one Mac for each, because a Mac has one Apple Account. This repository runs one Hermes: a second one needs its own namespace.
 
-## Remove it
+## The parts
 
-```sh
-./owi mac disconnect       # Hermes forgets the Mac, and uses Linux again. Only the approvals stay
-./owi up
-./owi mac delete anna      # the Mac itself
-```
+`vm/` has the Macs, and `hermes/` is how Hermes uses one. They only share `vm/macs access NAME`, which says how to reach a Mac: its address, its key and its screen.
 
-To remove it from the repository too, delete this folder, and the lines with `mac` in `owi` and in the README.
+| Folder | What it does | Could be replaced by |
+|---|---|---|
+| `vm/` | Builds, creates and runs the Macs, with QEMU. Knows nothing of Hermes | |
+| `hermes/` | The connection to the Mac, which the three below share | |
+| `hermes/desktop/` | `computer_use` drives the Mac | [hermes-agent#103653](https://github.com/NousResearch/hermes-agent/pull/103653), a desktop on another machine |
+| `hermes/browser/` | `browser_exec` and the vault use Chrome on the Mac | |
+| `hermes/screen/` | The Mac in the screen view of the bots | [hermes-agent#168134](https://github.com/NousResearch/hermes-agent/pull/168134), screens from a plugin |
 
-Some parts are only here because Hermes cannot do this yet. When it can, remove just that part:
+**To replace one of the last three**, run `./owi mac disconnect`, delete its folder and its line in `hermes/kustomization.yaml`, then `./owi mac connect anna` and `./owi up`. The others work without it.
 
-| Part | When Hermes has |
-|---|---|
-| `k8s/screen/`, and its line in `k8s/kustomization.yaml` | [#168134](https://github.com/NousResearch/hermes-agent/pull/168134): the screen of a bot can come from a plugin |
-| `k8s/plugin/desktop.py`, and its lines in `k8s/plugin/__init__.py` and `k8s/kustomization.yaml` | [#103653](https://github.com/NousResearch/hermes-agent/pull/103653): `computer_use` on another machine |
+They are written for Hermes 1.1.1: check them when you update it, and `DRIVER_VERSION` in `vm/macs`.
 
-These parts are written for Hermes 1.1.1: check them when you update it, and `DRIVER_VERSION` in `owi-mac`.
+**To remove it all from Hermes**, run `./owi mac disconnect` and `./owi up`. Only the approvals stay. `./owi mac delete anna` deletes the Mac itself. In the repository, it is this folder, the lines with `mac` in `owi`, and a link in the README.
 
-## How it works
+## Good to know
 
-| File | What it does |
-|---|---|
-| `owi-mac` | Builds, creates and runs the Macs, with QEMU |
-| `provision/` | What runs in macOS, to install it and set it up |
-| `k8s/kustomization.yaml` | Adds all of the below to the Hermes of `../k8s` |
-| `k8s/plugin/` | `computer_use` and `browser_exec` use the Mac, or Linux if it is off |
-| `k8s/screen/` | The Mac in the screen view of the bots |
-| `k8s/commands/` | What the plugin runs, in `/mac`, and a skill with tips for the apps |
-| `desktop.env` | The passwords of the Macs. `create` makes them, unless you set `MAC_PASSWORD_ANNA=` there before |
-
+- **Password of a Mac**: `create` writes it to `vm/desktop.env`, unless you set `MAC_PASSWORD_ANNA=` there before.
 - **Protections**: System Integrity Protection is off while the base is built, because only then can a script allow cua-driver to use the screen. It is on in every Mac.
 - **Network**: Hermes reaches its Mac with SSH, and nothing else on this machine. The Mac reaches the internet, but not your network or this machine: it has a firewall, which only its administrator can change. Hermes does not have that password.
 - **Files**: `~/.local/share/owi-macs`. The disks of the Macs need the one of `base`: do not change it.

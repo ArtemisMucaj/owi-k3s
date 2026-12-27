@@ -1,12 +1,11 @@
 #!/bin/bash
 # In place of bots/desktop/launcher.sh of Hermes (written for 1.1.1): starts its Linux desktop as usual, and gets the
-# screen of the Mac too. The view of Hermes shows what rfb.sock points to: the Mac if it is on. /mac/screen changes it.
+# screen of the Mac too. The view of Hermes shows what rfb.sock points to: the Mac if it is on. /mac-screen/show changes it.
 set -euo pipefail
 folder=$(dirname "$HERMES_BD_SOCKET")
 view=$HERMES_BD_SOCKET
 rm -f "$view" "$folder/rfb-mac.sock" "$folder/rfb-linux.sock"
-# The port of that screen, and 10.0.2.2, which is this machine seen from the Mac: only the two of them can open it.
-screen=10.0.2.2:$(</mac-connection/screen-port)
+screen=$(</mac-connection/screen)  # seen from the Mac
 (
   umask 077
   while kill -0 $$ 2>/dev/null; do

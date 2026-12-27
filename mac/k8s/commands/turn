@@ -1,9 +1,0 @@
-#!/bin/bash
-# turn SESSION: waits until SESSION may use the screen of the Mac. turn SESSION give: lets the next one use it.
-# The plugin mac runs this. It fails if the Mac does not answer, with 75 if the user or another bot has the screen.
-. /mac/common
-touch /tmp/mac-apps.used
-if [[ ${2:-} == give ]]; then give_turn "$1"; exit; fi
-connect
-take_turn "$1"
-setsid flock -n /tmp/mac-apps.wait /mac/close-unused-apps >/dev/null 2>&1 </dev/null &  # stops at once if one runs already

@@ -9,7 +9,7 @@ spec:
       initContainers:
         # Our launcher takes the place of the one of Hermes, and then starts it: so it needs a copy.
         - name: mac-screen
-          image: hermes  # ../kustomization.yaml sets the one of Hermes
+          image: hermes  # kustomization.yaml sets the one of Hermes
           command: [cp, /opt/hermes/bots/desktop/launcher.sh, /linux-desktop/]
           securityContext:
             runAsUser: 10000  # hermes

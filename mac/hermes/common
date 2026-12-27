@@ -1,0 +1,20 @@
+# What the commands of desktop/ and browser/ share. They run in the pod of Hermes.
+
+# One connection to the Mac stays open for two minutes: a new one costs half a second.
+link=(-F /mac/ssh_config -o "ControlPath=/tmp/mac-$(id -u)-%C")
+connect() {
+  ssh "${link[@]}" -O check mac >/dev/null 2>&1 </dev/null ||
+    ssh "${link[@]}" -o ControlMaster=yes -o ControlPersist=120 -fN mac >/dev/null 2>&1 </dev/null ||
+    { echo "The Mac does not answer. It may be off: the user can start it with 'owi mac start'." >&2; exit 1; }
+}
+
+# Whoever took control of the screen in Hermes may be typing a password.
+wait_for_user() {
+  local lease
+  for lease in /opt/data/bot-desktop /opt/data/profiles/*/bot-desktop; do
+    if [[ $(readlink "$lease/rfb.sock") == rfb-mac.sock ]] && grep -q '"holder": "human"' "$lease/lease.json" 2>/dev/null; then
+      echo "The user has control of the Mac. Wait until they hand it back." >&2
+      exit 75
+    fi
+  done
+}

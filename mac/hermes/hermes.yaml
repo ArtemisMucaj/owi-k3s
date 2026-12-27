@@ -1,4 +1,4 @@
-# What the Hermes of k8s/hermes.yaml needs for the Mac.
+# What desktop/, browser/ and screen/ share. This installs their plugins.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,7 +9,7 @@ spec:
     spec:
       initContainers:
         - name: config  # first: it writes the settings of a new Hermes
-        # Every bot gets the plugin and the skill, always the version of this repository. `owi mac disconnect` removes them.
+        # Every bot gets the plugins and the skill, always the version of this repository. `owi mac disconnect` removes them.
         - name: mac
           image: hermes  # kustomization.yaml sets the one of Hermes
           command:
@@ -17,12 +17,18 @@ spec:
             - -ec
             - |
               for home in /opt/data /opt/data/profiles/*/; do
+                home=${home%/}
                 [[ -f $home/config.yaml ]] || continue
                 install -D -m 644 /mac/SKILL.md "$home/skills/desktop/mac/SKILL.md"
-                install -D -m 644 -t "$home/plugins/mac" /mac-plugin/*
-                # Once. If you disable it in Hermes, it stays disabled.
-                grep -qE '^ +- mac$' "$home/config.yaml" || HERMES_HOME=${home%/} hermes plugins enable --no-allow-tool-override mac
-                /mac/allow-desktop "$home/config.yaml" || true  # then it asks
+                for part in /mac-*; do
+                  [[ -f $part/plugin.yaml ]] || continue
+                  plugin=$(basename "$part")
+                  install -D -m 644 -t "$home/plugins/$plugin" "$part/plugin.yaml" "$part/__init__.py"
+                  # Once. If you disable it in Hermes, it stays disabled.
+                  grep -qE "^ +- $plugin$" "$home/config.yaml" ||
+                    HERMES_HOME=$home hermes plugins enable --no-allow-tool-override "$plugin"
+                  [[ ! -x $part/setup ]] || "$part/setup" "$home" || echo "$part/setup failed for $home."
+                done
               done
           securityContext:
             runAsUser: 10000  # hermes
@@ -34,7 +40,6 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /opt/data}
             - {name: mac, mountPath: /mac, readOnly: true}
-            - {name: mac-plugin, mountPath: /mac-plugin, readOnly: true}
       containers:
         - name: hermes
           volumeMounts:
@@ -43,8 +48,6 @@ spec:
       volumes:
         - name: mac
           configMap: {name: hermes-mac, defaultMode: 0555}
-        - name: mac-plugin
-          configMap: {name: hermes-mac-plugin}
         # ssh accepts a key that others can read, as long as it is not theirs.
         - name: mac-connection
           secret: {secretName: hermes-mac-connection, defaultMode: 0444}

@@ -2,6 +2,7 @@
 
 browser_exec runs there, each session in its own tab. It runs in the Linux browser of Hermes if the Mac does not answer,
 or if the name of the session starts with linux-. browser_vault follows: it fills the page that browser_exec used last.
+Written for Hermes 1.1.1: check it when you update Hermes.
 """
 import contextvars
 import functools
@@ -11,8 +12,8 @@ import subprocess
 
 MAC, LINUX = "mac-", "linux-"
 CHROME = "http://127.0.0.1:9222"
-# One at a time. -o: what /mac/chrome leaves running must not keep the lock.
-START = ["flock", "-o", "-w", "90", "/tmp/mac-chrome.lock", "/mac/chrome"]
+# One at a time. -o: what chrome leaves running must not keep the lock.
+START = ["flock", "-o", "-w", "90", "/tmp/mac-chrome.lock", "/mac-browser/chrome"]
 USER_HAS_CONTROL = 75
 ABOUT = (
     " This browser is Chrome on the user's Mac, where they may be signed in. If the Mac is not available, the code runs in "
@@ -97,3 +98,13 @@ def use_mac():
 
     browser._route_backend, browser.browser_exec = route_with_mac, execute_with_mac
     browser._description_header = lambda: describe() + ABOUT
+
+
+def register(ctx):
+    from tools import browser_use_cli as browser
+
+    # Every bot of this Hermes loads this plugin, but they share the tools: the first one changes them for all.
+    if not hasattr(browser, "mac_answered"):
+        use_mac()
+        browser.mac_answered = answered
+    ctx.register_hook("on_session_end", browser.mac_answered)  # after each answer
