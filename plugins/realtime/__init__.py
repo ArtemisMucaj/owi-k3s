@@ -2,7 +2,7 @@
 
 Hermes only knows live engines of cloud services. The one for ElevenLabs speaks OpenAI's Realtime
 protocol, like speech-to-speech, and its client connects to the address that the server gives it.
-So this takes the place of that engine, and gives the address of realtime-relay.py.
+So this takes the place of that engine, and gives the address of realtime.py.
 Written for Hermes 1.1.1: check it when you update Hermes.
 """
 import hashlib

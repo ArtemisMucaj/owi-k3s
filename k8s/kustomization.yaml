@@ -11,6 +11,7 @@ resources:
   - speech-to-speech.yaml
   - images.yaml
   - hermes.yaml
+  - ../plugins
 
 configMapGenerator:
   # The llama.cpp router's model presets.
@@ -28,17 +29,11 @@ configMapGenerator:
     namespace: owi
     files:
       - config.yaml=hermes-config.yaml
-  # Its plugin for live calls.
-  - name: hermes-realtime
+  # What starts speech-to-speech, and lets the live calls of Hermes in.
+  - name: realtime
     namespace: owi
     files:
-      - hermes-realtime/plugin.yaml
-      - hermes-realtime/__init__.py
-  # What starts speech-to-speech, and lets those calls in.
-  - name: realtime-relay
-    namespace: owi
-    files:
-      - relay.py=realtime-relay.py
+      - realtime.py
 
 # Secrets come from k8s/.env and k8s/hermes.env (git-ignored); see the .example files.
 secretGenerator:
