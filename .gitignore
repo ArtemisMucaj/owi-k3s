@@ -6,5 +6,3 @@ __pycache__/
 .parakeet-image-id
 .images-image-id
 parakeet/models/
-k8s/rakazo/*.env
-k8s/rakazo/*.log

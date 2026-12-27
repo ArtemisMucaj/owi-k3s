@@ -1,6 +1,6 @@
 # OpenAI-compatible API over your Mistral Vibe account and your Claude plan.
 #   - Vibe: sign in once with `owi login`. Claude: uses CLAUDE_CODE_OAUTH_TOKEN from k8s/.env.
-#   - Hermes and Rakazo: http://openai-endpoint.owi:8787/v1, with OPENAI_ENDPOINT_API_KEY from k8s/.env
+#   - Hermes: http://openai-endpoint.owi:8787/v1, with OPENAI_ENDPOINT_API_KEY from k8s/.env
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

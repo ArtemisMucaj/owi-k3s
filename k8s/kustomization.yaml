@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Everything is in the namespace owi, except the GPU access (kube-system) and Rakazo (rakazo/).
+# Everything is in the namespace owi, except the GPU access (kube-system).
 resources:
   - namespaces.yaml
   - gpu.yaml
