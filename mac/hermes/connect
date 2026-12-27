@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Hermes and its Mac:
+
+  connect NAME     let Hermes use it (then: owi up)
+  disconnect       Hermes no longer uses a Mac, and forgets all about it (then: owi up)
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CONNECTION = HERE / "connection"  # for kustomization.yaml
+FORGET = """for home in /opt/data /opt/data/profiles/*/; do
+  [[ -f $home/config.yaml ]] || continue
+  sed -i '/^ *- owi-macos-/d' "$home/config.yaml"  # from its list of plugins
+  rm -rf "$home"/plugins/owi-macos-* "$home/skills/desktop/mac"
+done"""
+
+
+def private(name, text):
+    with open(os.open(CONNECTION / name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+        file.write(text)
+
+
+def connect(name):
+    answer = subprocess.run([HERE / "../vm/macs", "access", name], stdout=subprocess.PIPE, text=True)
+    if answer.returncode:
+        sys.exit(answer.returncode)
+    mac = json.loads(answer.stdout)
+    shutil.rmtree(CONNECTION, ignore_errors=True)
+    CONNECTION.mkdir(mode=0o700)
+    private("key", Path(mac["key"]).read_text())
+    private("known_hosts", f"mac {mac['host_key']}\n")
+    private("ssh_config", f"Host mac\n  HostName {mac['host']}\n  Port {mac['port']}\n  User {mac['user']}\n")
+    private("screen", mac["screen"])
+    private("driver", mac["driver"])
+    private("network.yaml", json.dumps([{"op": "add", "path": "/spec/egress/-", "value": {
+        "to": [{"ipBlock": {"cidr": f"{mac['host']}/32"}}], "ports": [{"port": mac["port"]}]}}]))
+    print(f"Hermes will use {name}. Next: owi up")
+
+
+def disconnect():
+    subprocess.run(["kubectl", "-n", "owi", "exec", "deployment/hermes", "-c", "hermes", "--",
+                    "setpriv", "--reuid=hermes", "--regid=hermes", "--init-groups", "bash", "-ec", FORGET], check=True)
+    shutil.rmtree(CONNECTION, ignore_errors=True)
+    print("Hermes forgot the Mac. Next: owi up")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "connect":
+        connect(sys.argv[2])
+    elif sys.argv[1:] == ["disconnect"]:
+        disconnect()
+    else:
+        sys.exit(__doc__)

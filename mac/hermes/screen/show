@@ -1,0 +1,13 @@
+#!/bin/bash
+# show mac|linux: what the screen view of this bot shows. Close the view and open it again to see the change.
+folder=${HERMES_HOME:-/opt/data}/bot-desktop
+case ${1:-} in
+  mac | linux)
+    [[ -S $folder/rfb-$1.sock ]] || { echo "That screen is not running. Start it: hermes computer-use screen start" >&2; exit 1; }
+    ln -sfn "rfb-$1.sock" "$folder/rfb.sock"
+    touch "$folder/rfb-chosen"  # until this desktop starts again
+    ;;
+  "") ;;
+  *) echo "Usage: $0 [mac|linux]" >&2; exit 1 ;;
+esac
+echo "The view shows: $(readlink "$folder/rfb.sock" | sed 's/^rfb-//; s/\.sock$//')"

@@ -1,0 +1,16 @@
+# computer_use drives the Mac. Until Hermes can use a desktop on another machine:
+# https://github.com/NousResearch/hermes-agent/pull/103653
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: hermes.yaml
+configMapGenerator:
+  - name: hermes-mac-desktop
+    namespace: owi
+    files:
+      - plugin.yaml
+      - __init__.py
+      - setup
+      - turn
+      - close-unused-apps
+      - skill.md

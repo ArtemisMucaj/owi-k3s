@@ -1,0 +1,19 @@
+# What the commands of the parts share. They run in the pod of Hermes.
+
+# One connection to the Mac stays open for two minutes: a new one costs half a second.
+link=(-F /mac/ssh_config)
+connect() {
+  ssh "${link[@]}" -O check mac >/dev/null 2>&1 </dev/null ||
+    ssh "${link[@]}" -o ControlMaster=yes -o ControlPersist=120 -fN mac >/dev/null 2>&1 </dev/null ||
+    { echo "The Mac does not answer. It may be off: the user can start it with 'owi mac start'." >&2; exit 1; }
+}
+
+# Whoever took control of the screen may be typing a password.
+wait_for_user() {
+  local check
+  for check in /mac-*/user-has-control; do
+    [[ -x $check ]] && "$check" || continue
+    echo "The user has control of the Mac. Wait until they hand it back." >&2
+    exit 75
+  done
+}

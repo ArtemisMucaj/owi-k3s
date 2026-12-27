@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: owi
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: mac  # of ../hermes.yaml, which installs the plugin
+          volumeMounts:
+            - {name: mac-desktop, mountPath: /mac-desktop, readOnly: true}
+      containers:
+        - name: hermes
+          volumeMounts:
+            - {name: mac-desktop, mountPath: /mac-desktop, readOnly: true}
+      volumes:
+        - name: mac-desktop
+          configMap: {name: hermes-mac-desktop, defaultMode: 0555}

@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: owi
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: mac  # of ../hermes.yaml, which installs the plugin
+          volumeMounts:
+            - {name: mac-browser, mountPath: /mac-browser, readOnly: true}
+      containers:
+        - name: hermes
+          volumeMounts:
+            - {name: mac-browser, mountPath: /mac-browser, readOnly: true}
+      volumes:
+        - name: mac-browser
+          configMap: {name: hermes-mac-browser, defaultMode: 0555}

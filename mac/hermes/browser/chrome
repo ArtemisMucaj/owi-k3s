@@ -1,0 +1,36 @@
+#!/bin/bash
+# Starts Chrome on the Mac, and lets Hermes reach it at 127.0.0.1:9222. The plugin runs this before each use.
+# Chrome closes after 30 minutes without use: `chrome wait` runs until then.
+. /mac/common
+used=/tmp/mac-chrome.used
+if [[ ${1:-} == wait ]]; then
+  while sleep 60; do
+    [[ -n $(find "$used" -mmin +30) ]] || continue
+    (wait_for_user) 2>/dev/null || continue
+    (connect && ssh -n -T "${link[@]}" mac 'pkill -x "Google Chrome"') 2>/dev/null
+    exit
+  done
+fi
+wait_for_user
+touch "$used"
+setsid flock -n /tmp/mac-chrome.wait "$0" wait >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
+listening() { curl -fs -m 5 -o /dev/null http://127.0.0.1:9222/json/version; }
+listening && exit
+connect
+ssh -T "${link[@]}" mac 'bash -s' <<'MAC'
+ready() { curl -fs -o /dev/null http://127.0.0.1:9222/json/version; }
+ready && exit
+# One that the user or macOS opened does not listen to Hermes, so it starts again.
+pkill -x "Google Chrome" && for _ in $(seq 40); do pgrep -xq "Google Chrome" || break; sleep 0.5; done
+# Chrome does not let Hermes use its usual folder. So that one is a link to ours: whoever opens Chrome has the same sign-ins.
+ours="$HOME/Library/Application Support/Chrome-Hermes" usual="$HOME/Library/Application Support/Google/Chrome"
+mkdir -p "$ours" "$(dirname "$usual")"
+[ -L "$usual" ] || { [ ! -e "$usual" ] || mv "$usual" "$usual before Hermes"; ln -s "$ours" "$usual"; }
+open -g -a "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir="$ours" \
+  --no-first-run --no-default-browser-check about:blank
+for _ in $(seq 120); do ready && break; sleep 0.5; done
+MAC
+listening && exit
+pkill -u "$(id -u)" -f 'L 127.0.0.1:9222:127.0.0.1:9222' || true
+ssh "${link[@]}" -o ControlPath=none -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:9222:127.0.0.1:9222 mac >/dev/null 2>&1 </dev/null
+listening || { echo "Chrome did not start on the Mac." >&2; exit 1; }

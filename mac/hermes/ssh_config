@@ -1,0 +1,15 @@
+# The rest is in connection/, which `owi mac connect` writes.
+Include /mac-connection/ssh_config
+Host mac
+  HostKeyAlias mac
+  IdentityFile /mac-connection/key
+  IdentitiesOnly yes
+  UserKnownHostsFile /mac-connection/known_hosts
+  StrictHostKeyChecking yes
+  BatchMode yes
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+  LogLevel ERROR
+  # The connection that `common` keeps open. The tunnels have their own.
+  ControlPath /tmp/mac-%i-%C

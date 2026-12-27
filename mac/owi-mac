@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# owi mac: vm/ has the Macs, and hermes/ is how Hermes uses one.
+here=$(dirname "$(readlink -f "$0")")
+case "${1:-}" in
+  connect | disconnect) exec "$here/hermes/connect" "$@" ;;
+  "" | help) "$here/vm/macs"; echo; "$here/hermes/connect"; exit 1 ;;
+  *) exec "$here/vm/macs" "$@" ;;
+esac

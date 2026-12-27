@@ -1,0 +1,560 @@
+#!/usr/bin/env python3
+"""owi mac: macOS virtual machines, built without a click.
+
+  build            download macOS and install it once, as the base of every Mac (about 1 hour, 30 GB)
+  create NAME      a new Mac from that base, with its own identity, user, passwords and keys (a few minutes)
+  start NAME       start it, now and with this machine
+  stop NAME        shut it down, and do not start it with this machine
+  status           the Macs, and whether they run
+  ssh NAME [CMD]   a shell in it, or one command
+  update-driver NAME   give it the cua-driver of DRIVER_VERSION. Its sign-ins stay
+  delete NAME      delete it, with everything in it
+
+Each Mac is a folder of ~/.local/share/owi-macs (or $OWI_MACS). ../README.md says how it works.
+"""
+import base64
+import json
+import os
+import plistlib
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MACS = Path(os.environ.get("OWI_MACS", "~/.local/share/owi-macs")).expanduser()
+BASE = MACS / "base"
+PASSWORDS = HERE / "desktop.env"  # not for the pods: who uses a Mac must not be its administrator
+PODS_GATEWAY = "10.42.0.1"  # this machine, seen from the pods of k3s
+
+# Quickemu downloads macOS from Apple and checks it, and makes the serial numbers. Its command does not start the Macs.
+VM_TOOLS = ("https://github.com/quickemu-project/quickemu", "fd8dec1")
+FILES = {
+    "OVMF_CODE.fd": "52a625db5a45329bf8005232db33e94781787d92ae8d088f2f73332dd4ded3a9",
+    "OVMF_VARS-1920x1080.fd": "6ed987af3a3c155be71665f510eae3e007eda9b8b94afd59d45e91c4a11565cc",
+    "OpenCore.qcow2": "73395da1ea7649f6a9b0a1a44f20ff6cb3274e040e3dc2248c9d9dc52ff07014",
+}
+DRIVER = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
+DRIVER_VERSION = "0.82.1"  # the one of Hermes 1.1.1, in its pm/lock.json. Hermes may not work with a newer one
+DRIVER_SHA256 = "586c628a976251254a5373b388fd96b660208191a82d685d36b9245a4ff4a260"
+DISK = "64G"  # it only grows as it fills
+MEMORY = "4G"
+APPLE_NVRAM = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
+
+
+def die(message):
+    sys.exit(message)
+
+
+def run(*command, **options):
+    return subprocess.run([str(part) for part in command], check=True, **options)
+
+
+def output(*command, **options):
+    return run(*command, stdout=subprocess.PIPE, text=True, **options).stdout.strip()
+
+
+def say(message):
+    print(f"{time.strftime('%H:%M:%S')}  {message}", flush=True)
+
+
+def private(path, text):
+    """A file that only you can read."""
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+        file.write(text)
+
+
+def new_password(length):
+    return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(length))
+
+
+def password_of(name, *, generate=False):
+    """The password of the user of a Mac, from desktop.env."""
+    key = f"MAC_PASSWORD_{name.upper().replace('-', '_')}"
+    lines = PASSWORDS.read_text().splitlines() if PASSWORDS.exists() else []
+    password = next((line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")), "")
+    if not password:
+        if not generate:
+            die(f"Set {key} in {PASSWORDS}.")
+        password = new_password(16)
+        lines = [line for line in lines if not line.startswith(f"{key}=")] + [f"{key}={password}"]
+        new = PASSWORDS.with_name("desktop.env.new")
+        private(new, "\n".join(lines) + "\n")
+        new.replace(PASSWORDS)
+    if len(password) < 4 or not (password.isascii() and password.isprintable()) or password.startswith("-"):
+        die(f"{key} needs 4 characters or more: letters without accents, digits and signs. It cannot start with -.")
+    return password
+
+
+# --- The boot loader ---------------------------------------------------------------------------------------------
+
+def boot_settings(image, *, agent, protected, identity=None):
+    """Changes the settings of OpenCore, which starts macOS.
+
+    agent: whether macOS sees that it is a virtual machine. Then Apple's guest agent runs our commands as root, but
+    Apple refuses to sign in to an account. So only while building.
+    protected: System Integrity Protection. Off only while the base is built.
+    """
+    with tempfile.TemporaryDirectory(dir=image.parent) as folder:
+        raw, settings, new = (Path(folder) / name for name in ("raw", "config.plist", "new"))
+        run("qemu-img", "convert", "-O", "raw", image, raw)
+        run("mcopy", "-n", "-i", f"{raw}@@1M", "::/EFI/OC/config.plist", settings)
+        config = plistlib.loads(settings.read_bytes())
+        found = 0
+        for patch in config["Kernel"]["Patch"]:
+            if "hv_vmm_present" in patch["Comment"]:
+                patch["Enabled"] = not agent
+                found += 1
+        if found != 2:
+            die("This OpenCore has other patches than expected: check boot_settings.")
+        nvram = config["NVRAM"]
+        nvram["Add"][APPLE_NVRAM].update({
+            "boot-args": "keepsyms=1 tlbto_us=0 vti=9",
+            "csr-active-config": bytes(4) if protected else (0x67).to_bytes(4, "little"),
+        })
+        nvram["Delete"][APPLE_NVRAM] = ["boot-args", "csr-active-config"]  # replace the ones of the last start
+        config["Misc"]["Boot"].update(ShowPicker=False, Timeout=0)
+        config["UEFI"]["Output"]["Resolution"] = "1024x768@32"
+        if identity:
+            config["PlatformInfo"]["Generic"].update(
+                SystemSerialNumber=identity["serial"], MLB=identity["board"], SystemUUID=identity["uuid"],
+                ROM=bytes.fromhex(identity["address"].replace(":", "")))
+        settings.write_bytes(plistlib.dumps(config, sort_keys=False))
+        run("mcopy", "-o", "-i", f"{raw}@@1M", settings, "::/EFI/OC/config.plist")
+        run("qemu-img", "convert", "-O", "qcow2", raw, new)
+        new.replace(image)
+
+
+# --- The virtual machine -----------------------------------------------------------------------------------------
+
+def machine(folder, *, installer=False):
+    """The command that runs a Mac."""
+    mac = json.loads((folder / "mac.json").read_text())
+    number = mac["number"]
+    ssh = f"hostfwd=tcp:127.0.0.1:{ssh_port(number)}-:22"
+    if number:
+        ssh += f",hostfwd=tcp:{PODS_GATEWAY}:{ssh_port(number)}-:22"
+    command = [
+        "qemu-system-x86_64", "-name", f"mac-{folder.name},process=mac-{folder.name}",
+        "-machine", "q35,hpet=off,smm=off,vmport=off,accel=kvm",
+        "-global", "kvm-pit.lost_tick_policy=discard", "-global", "ICH9-LPC.disable_s3=1",
+        "-global", "ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off",
+        "-device", "isa-applesmc,osk=ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc",
+        "-cpu", "host,-pdpe1gb,+hypervisor,vmware-cpuid-freq=on", "-smp", "cores=2,threads=2,sockets=1",
+        "-m", MEMORY, "-rtc", "base=utc,clock=host", "-device", "virtio-rng-pci",
+        # No graphics card: the driver of NVIDIA crashes with the one for macOS. The CPU draws the screen.
+        "-vga", "none", "-device", "vmware-svga,vgamem_mb=256", "-display", "none",
+        # Its screen, for this machine only, and for the Mac itself.
+        "-vnc", f"127.0.0.1:{screen_port(number) - 5900},share=force-shared",
+        "-device", "virtio-serial-pci", "-chardev", "socket,id=agent,path=agent.sock,server=on,wait=off",
+        "-device", "virtserialport,chardev=agent,name=org.qemu.guest_agent.0",
+        "-device", "qemu-xhci,id=input", "-device", "usb-kbd,bus=input.0", "-device", "usb-tablet,bus=input.0",
+        "-device", f"virtio-net-pci,netdev=net,mac={mac['identity']['address']}", "-netdev", f"user,id=net,ipv6=off,{ssh}",
+        "-drive", "if=pflash,format=raw,unit=0,file=OVMF_CODE.fd,readonly=on",
+        "-drive", "if=pflash,format=raw,unit=1,file=OVMF_VARS.fd", "-device", "ahci,id=ahci",
+        "-drive", "id=boot,if=none,format=qcow2,file=OpenCore.qcow2",
+        "-device", "ide-hd,bus=ahci.0,drive=boot,bootindex=0",
+        "-drive", "id=system,if=none,format=qcow2,file=disk.qcow2,discard=unmap,detect-zeroes=unmap,cache=writeback",
+        "-device", "virtio-blk-pci,drive=system",
+        "-qmp", "unix:qmp.sock,server=on,wait=off", "-serial", "none", "-monitor", "none",
+    ]
+    if installer:
+        command += ["-drive", "id=installer,if=none,format=raw,snapshot=on,file=installer.img",
+                    "-device", "ide-hd,bus=ahci.1,drive=installer"]
+    return command
+
+
+class Machine:
+    """A Mac that runs while we build it. Leaving the block turns it off."""
+
+    def __init__(self, folder, **options):
+        self.folder, self.options = folder, options
+
+    def __enter__(self):
+        with open(self.folder / "qemu.log", "w") as log:
+            self.process = subprocess.Popen(machine(self.folder, **self.options), cwd=self.folder, stdin=subprocess.DEVNULL,
+                                            stdout=log, stderr=log)
+        return self
+
+    def __exit__(self, *error):
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+
+    def alive(self):
+        if self.process.poll() is not None:
+            die(f"The Mac stopped by itself: {(self.folder / 'qemu.log').read_text()[-800:]}")
+
+    def execute(self, script, *args, wait=60):
+        """Runs a script as root in the Mac, through Apple's guest agent. Returns its status and its output."""
+        with socket.socket(socket.AF_UNIX) as line:
+            line.settimeout(10)
+            line.connect(str(self.folder / "agent.sock"))
+            answers = line.makefile("rb")
+
+            def ask(name, **arguments):
+                line.sendall(json.dumps({"execute": name, "arguments": arguments}).encode() + b"\n")
+                while True:
+                    answer = json.loads(answers.readline() or b"{}")
+                    if not answer:
+                        raise ConnectionError("The guest agent hung up.")
+                    if name == "guest-sync" and answer.get("return") != arguments["id"]:
+                        continue  # an answer that nobody waited for
+                    if "error" in answer:
+                        raise ConnectionError(answer["error"])
+                    return answer["return"]
+
+            ask("guest-sync", id=secrets.randbits(30))
+            job = ask("guest-exec", path="/bin/bash", arg=["-c", script, "owi-mac", *args],
+                      **{"capture-output": True})["pid"]
+            end = time.monotonic() + wait
+            while time.monotonic() < end:
+                state = ask("guest-exec-status", pid=job)
+                if state["exited"]:
+                    text = b"".join(base64.b64decode(state.get(name, "")) for name in ("out-data", "err-data"))
+                    return state.get("exitcode", -1), text.decode(errors="replace").strip()
+                time.sleep(0.5)
+            raise TimeoutError(f"A script did not finish in {wait} s.")
+
+    def until(self, script, minutes, what):
+        """Waits for a script to succeed. The agent comes and goes while macOS restarts."""
+        end = time.monotonic() + 60 * minutes
+        while time.monotonic() < end:
+            self.alive()
+            try:
+                if self.execute(script)[0] == 0:
+                    return
+            except (OSError, ValueError, TimeoutError):
+                pass
+            time.sleep(5)
+        die(f"{what} took more than {minutes} minutes.")
+
+    def do(self, name, *args):
+        """Runs a script of provision/, which must succeed."""
+        status, text = self.execute((HERE / "provision" / name).read_text(), *args, wait=900)
+        if status:
+            die(f"{name} failed ({status}):\n{text[-3000:]}")
+
+    def shut_down(self):
+        try:
+            self.execute("shutdown -h now")
+        except (OSError, ValueError, TimeoutError):
+            pass  # it went off before it could answer
+        self.process.wait(timeout=180)
+
+
+IN_SETUP = """[[ $(mount) == *' on / (apfs,'* && $(stat -f %Su /dev/console) == _mbsetupuser ]] || exit 1
+ps -axo comm= | grep -q 'Setup Assistant.app/Contents/MacOS/Setup Assistant$'"""
+
+
+# --- Building ----------------------------------------------------------------------------------------------------
+
+def check_machine():
+    missing = [tool for tool in ("qemu-system-x86_64", "qemu-img", "mcopy", "git", "curl") if not shutil.which(tool)]
+    if missing:
+        die(f"Missing: {', '.join(missing)}. On Ubuntu:\n"
+            "  sudo apt install --no-install-recommends qemu-system-x86 qemu-utils mtools git curl")
+    if not os.access("/dev/kvm", os.R_OK | os.W_OK):
+        die("You may not use /dev/kvm: sudo usermod -aG kvm $USER, then sign in again.")
+    if Path("/sys/module/kvm/parameters/ignore_msrs").read_text().strip() != "Y":
+        die("macOS needs this setting of KVM, now and after a restart of this machine:\n"
+            "  echo 'options kvm ignore_msrs=Y' | sudo tee /etc/modprobe.d/owi-mac.conf\n"
+            "  echo Y | sudo tee /sys/module/kvm/parameters/ignore_msrs")
+
+
+def check_memory(gigabytes):
+    available = int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 1024 ** 2
+    if available < gigabytes:
+        die(f"Only {available:.1f} GB of memory are available, and a Mac needs {gigabytes}. "
+            "Stop something first, like another Mac.")
+
+
+def vm_tools():
+    """The folder of Quickemu, at the version that we know."""
+    folder = MACS / "quickemu"
+    if not folder.exists():
+        run("git", "clone", "-q", VM_TOOLS[0], folder)
+    run("git", "-C", folder, "checkout", "-q", VM_TOOLS[1])
+    return folder
+
+
+def new_identity():
+    """The serial numbers of a Mac that does not exist. Apple refuses accounts on Macs that share theirs."""
+    script = f"""eval "$(sed -n '/^function generate_macos_identity/,/^}}/p' '{vm_tools()}/quickget')"
+                 generate_macos_identity iMacPro1,1"""
+    serial, board, address, uuid = output("bash", "-c", script).split()
+    return {"serial": serial, "board": board, "address": address, "uuid": uuid}
+
+
+def download(folder):
+    """The installer of macOS, from Apple, and what starts it on this machine."""
+    tools = vm_tools()
+    text = output("bash", "-c", f"'{tools}/quickget' macos sequoia 2>&1", cwd=folder,
+                  env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"})
+    if "Verification passed" not in text:
+        die(f"Could not download macOS, or it is not from Apple:\n{text[-1500:]}")
+    files = folder / "macos-sequoia"
+    for name, checksum in FILES.items():
+        if output("sha256sum", files / name).split()[0] != checksum:
+            die(f"{name} is not the file that we know.")
+        (files / name).rename(folder / name.replace("-1920x1080", ""))
+    (files / "RecoveryImage.img").rename(folder / "installer.img")
+    shutil.rmtree(files)
+    (folder / "macos-sequoia.conf").unlink()
+
+
+def build():
+    check_machine()
+    if BASE.exists():
+        die(f"The base exists: {BASE}. To build it again, delete it and the Macs that use it.")
+    check_memory(5)
+    if shutil.disk_usage(MACS.parent).free < 60 * 1024 ** 3:
+        die("macOS needs 60 GB of free disk while it installs, and about 25 GB after.")
+    folder = MACS / "base.partial"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    say("Downloading the installer of macOS from Apple. By going on, you accept its license: "
+        "https://www.apple.com/legal/sla. It only allows macOS on computers of Apple.")
+    download(folder)
+    run("qemu-img", "create", "-q", "-f", "qcow2", folder / "disk.qcow2", DISK)
+    (folder / "mac.json").write_text(json.dumps({"number": 0, "identity": new_identity()}))
+    boot_settings(folder / "OpenCore.qcow2", agent=True, protected=False)
+    with Machine(folder, installer=True) as mac:
+        say("Starting the installer.")
+        mac.until("[[ $(mount) == *' on / (hfs,'* ]] && diskutil list >/dev/null", 15, "Starting the installer")
+        mac.do("install.sh")
+        say("Installing macOS. This takes about 50 minutes.")
+        mac.until(IN_SETUP, 180, "Installing macOS")
+        say("macOS is installed. Adding cua-driver and Chrome, and turning off what Hermes does not need.")
+        mac.do("driver.sh", DRIVER_VERSION, DRIVER_SHA256)
+        mac.do("base.sh")
+        mac.shut_down()
+    say("Making the disk smaller.")
+    run("qemu-img", "convert", "-O", "qcow2", folder / "disk.qcow2", folder / "small.qcow2")
+    (folder / "small.qcow2").replace(folder / "disk.qcow2")
+    (folder / "disk.qcow2").chmod(0o444)  # every Mac needs it as it is
+    (folder / "installer.img").unlink()
+    folder.rename(BASE)
+    say(f"Done. The base takes {(BASE / 'disk.qcow2').stat().st_size / 1024 ** 3:.0f} GB. Next: owi mac create NAME")
+
+
+def number_of(folder):
+    """Each Mac has a number, which gives its ports."""
+    return json.loads((folder / "mac.json").read_text())["number"]
+
+
+def ssh_port(number):
+    """Where QEMU forwards the SSH of a Mac, for this machine and its pods."""
+    return 22220 + number
+
+
+def screen_port(number):
+    """Where QEMU gives the screen of a Mac, on this machine only."""
+    return 5903 + number
+
+
+def macs():
+    folders = [path.parent for path in MACS.glob("*/mac.json")]
+    return sorted((folder for folder in folders if folder != BASE and folder.suffix != ".partial"), key=number_of)
+
+
+def find(name):
+    if MACS / name not in macs():
+        die(f"There is no Mac {name!r}. There are: {', '.join(folder.name for folder in macs()) or 'none'}.")
+    return MACS / name
+
+
+def create(name):
+    check_machine()
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,20}", name) or name in ("base", "quickemu"):
+        die("A name has small letters, digits and dashes, like: anna")
+    if (MACS / name).exists():
+        die(f"{name} exists.")
+    if not BASE.exists():
+        die("Build the base first: owi mac build")
+    password = password_of(name, generate=True)
+    check_memory(4.5)
+    used = {number_of(folder) for folder in macs()}
+    number = next(number for number in range(1, 100) if number not in used)
+    folder = MACS / f"{name}.partial"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(mode=0o700)
+    run("qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", BASE / "disk.qcow2", folder / "disk.qcow2")
+    for file in ("OpenCore.qcow2", "OVMF_CODE.fd", "OVMF_VARS.fd"):
+        shutil.copy(BASE / file, folder)
+    identity = new_identity()
+    private(folder / "mac.json", json.dumps({"number": number, "identity": identity}, indent=2))
+    for key in ("key", "pods-key"):
+        run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"{key}-{name}", "-f", folder / key)
+    boot_settings(folder / "OpenCore.qcow2", agent=True, protected=True, identity=identity)
+    zone = output("timedatectl", "show", "--property=Timezone", "--value")
+    region = (re.match(r"[a-z]+_([A-Z]{2})", os.environ.get("LC_TIME") or os.environ.get("LANG", "")) or [0, "US"])[1]
+    keys = "\n".join((folder / f"{key}.pub").read_text().strip() for key in ("key", "pods-key"))
+    with Machine(folder) as mac:
+        say("Starting the new Mac.")
+        mac.until(IN_SETUP, 15, "Starting the new Mac")
+        say("Creating its user.")
+        mac.do("driver.sh", DRIVER_VERSION, DRIVER_SHA256)  # the base may have an older one
+        mac.do("user.sh", password, keys, zone, region, str(screen_port(number)))
+        mac.shut_down()
+    # From here on, macOS does not see that it is a virtual machine, so that Apple accepts an account.
+    boot_settings(folder / "OpenCore.qcow2", agent=False, protected=True, identity=identity)
+    folder.rename(MACS / name)
+    start(name)
+    say("First session of the user.")
+    check(name)
+    say(f"{name} is ready. Next: owi mac connect {name}")
+
+
+# --- Running -----------------------------------------------------------------------------------------------------
+
+UNIT = """[Unit]
+Description=The Mac %i of owi
+StartLimitIntervalSec=0
+
+[Service]
+Environment=OWI_MACS={macs}
+ExecStart={program} run %i
+ExecStop={program} shut-down %i
+TimeoutStopSec=150
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def systemctl(*command, **options):
+    return subprocess.run(["systemctl", "--user", *command], text=True, **options)
+
+
+def is_running(name):
+    return systemctl("is-active", "--quiet", f"owi-mac@{name}").returncode == 0
+
+
+def ssh_command(name, *command):
+    folder = MACS / name
+    options = ("IdentitiesOnly=yes", "ConnectTimeout=5", "StrictHostKeyChecking=accept-new", "LogLevel=ERROR",
+               "ServerAliveInterval=5", "ServerAliveCountMax=3",  # or a lost connection waits for ever
+               f"UserKnownHostsFile={folder}/known_hosts")
+    return ["ssh", "-i", str(folder / "key"), "-p", str(ssh_port(number_of(folder))),
+            *(f"-o{option}" for option in options), "hermes@127.0.0.1", *command]
+
+
+def ssh(name, command, **options):
+    done = subprocess.run(ssh_command(name, command), text=True, capture_output=True, **options)
+    if done.returncode:
+        die(f"This failed in {name}: {command[:200]}\n{done.stdout[-1500:]}{done.stderr[-1500:]}")
+    return done.stdout.strip()
+
+
+def start(name):
+    find(name)
+    if not is_running(name):
+        check_memory(4.3)
+    units = Path("~/.config/systemd/user").expanduser()
+    units.mkdir(parents=True, exist_ok=True)
+    (units / "owi-mac@.service").write_text(UNIT.format(macs=MACS, program=Path(__file__).resolve()))
+    systemctl("daemon-reload", check=True)
+    if output("loginctl", "show-user", os.environ.get("USER") or str(os.getuid()), "--property=Linger", "--value") != "yes":
+        say("It will stop when you sign out. To let it run without you: sudo loginctl enable-linger $USER")
+    systemctl("enable", "--quiet", "--now", f"owi-mac@{name}", check=True)
+    say(f"Waiting for {name}.")
+    check = f"pgrep -xq Finder && {DRIVER} status | grep -q 'is running'"
+    for _ in range(150):
+        if subprocess.run(ssh_command(name, check), capture_output=True).returncode == 0:
+            say(f"{name} is on.")
+            return
+        time.sleep(2)
+    die(f"{name} did not get ready in 5 minutes. See: journalctl --user -u owi-mac@{name}")
+
+
+def stop(name):
+    find(name)
+    systemctl("disable", "--quiet", "--now", f"owi-mac@{name}", check=True)
+    say(f"{name} is off.")
+
+
+def run_machine(name):
+    folder = find(name)
+    os.chdir(folder)
+    command = machine(folder)
+    os.execvp(command[0], command)
+
+
+def shut_down(name):
+    command = ssh_command(name, "IFS= read -r p; printf '%s\\n' \"$p\" | sudo -S -p '' shutdown -h now")
+    subprocess.run(command, text=True, capture_output=True, input=password_of(name) + "\n")
+    main = os.environ.get("MAINPID")
+    while main and Path(f"/proc/{main}").exists():
+        time.sleep(0.5)
+
+
+def status():
+    print(f"base: {'ready' if BASE.exists() else 'not built (owi mac build)'}")
+    for folder in macs():
+        size = (folder / "disk.qcow2").stat().st_blocks * 512 / 1024 ** 3
+        print(f"{folder.name}: {'on' if is_running(folder.name) else 'off'}, {size:.1f} GB on top of the base")
+
+
+def check(name):
+    print(ssh(name, "bash -s", input=(HERE / "provision/session.sh").read_text()))
+
+
+def update_driver(name):
+    find(name)
+    say(f"Installing cua-driver {DRIVER_VERSION} in {name}, unless it has it.")
+    # The first line is the password, for sudo, and the rest is the script.
+    command = (f"IFS= read -r p; script=$(cat); printf '%s\\n' \"$p\" | "
+               f"sudo -S -p '' bash -c \"$script\" driver.sh {DRIVER_VERSION} {DRIVER_SHA256}")
+    ssh(name, command, input=f"{password_of(name)}\n{(HERE / 'provision/driver.sh').read_text()}")
+    check(name)
+
+
+def access(name):
+    """How a program in a pod reaches a Mac: all that ../hermes needs to know about it."""
+    folder = find(name)
+    number = number_of(folder)
+    known = next(line for line in (folder / "known_hosts").read_text().splitlines() if "ssh-ed25519" in line)
+    print(json.dumps({
+        "host": PODS_GATEWAY, "port": ssh_port(number), "user": "hermes", "key": str(folder / "pods-key"),
+        "host_key": known.split(" ", 1)[1],
+        "screen": f"10.0.2.2:{screen_port(number)}",  # VNC, only from the Mac: so through SSH
+        "driver": DRIVER,
+    }))
+
+
+def delete(name):
+    folder = find(name)
+    if input(f"Delete {name}, with everything in it? Type its name: ") != name:
+        die("Nothing was deleted.")
+    stop(name)
+    shutil.rmtree(folder)
+    say(f"{name} is deleted. Its passwords stay in mac/vm/desktop.env.")
+
+
+COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status, "update-driver": update_driver,
+            "delete": delete,
+            # For ../hermes, and for systemd
+            "access": access, "run": run_machine, "shut-down": shut_down}
+
+
+def main():
+    command, *arguments = sys.argv[1:] or [""]
+    if command == "ssh" and arguments:
+        find(arguments[0])
+        words = ssh_command(arguments[0], *arguments[1:])
+        os.execvp(words[0], words)
+    if command not in COMMANDS or len(arguments) != COMMANDS[command].__code__.co_argcount:
+        sys.exit(__doc__)
+    COMMANDS[command](*arguments)
+
+
+if __name__ == "__main__":
+    main()

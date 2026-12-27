@@ -1,0 +1,6 @@
+#!/bin/bash
+# Succeeds while someone has control in the view of a bot that shows the Mac.
+for desktop in /opt/data/bot-desktop /opt/data/profiles/*/bot-desktop; do
+  [[ $(readlink "$desktop/rfb.sock") == rfb-mac.sock ]] && grep -qs '"holder": "human"' "$desktop/lease.json" && exit
+done
+exit 1

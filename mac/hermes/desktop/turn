@@ -1,0 +1,32 @@
+#!/bin/bash
+# turn SESSION: waits until SESSION may use the screen of the Mac. turn SESSION give: lets the next one use it.
+# The plugin runs this. It fails if the Mac does not answer, with 75 if the user or another bot has the screen.
+. /mac/common
+
+# The Mac has one keyboard and one front window, so one bot uses its screen at a time. A bot that did nothing for
+# two minutes lost its turn. The others wait for theirs, for up to a minute and a half.
+turn=/tmp/mac-turn
+take_turn() {
+  local session=$1 holder end=$((SECONDS + 90))
+  wait_for_user
+  while :; do
+    exec {lock}>"$turn.lock"
+    flock "$lock"
+    holder=$(cat "$turn" 2>/dev/null || true)
+    if [[ -z $holder || $holder == "$session" || $(($(date +%s) - $(stat -c %Y "$turn"))) -gt 120 ]]; then
+      echo "$session" >"$turn"
+      exec {lock}>&-
+      return
+    fi
+    exec {lock}>&-
+    ((SECONDS < end)) || { echo "Another bot is using the Mac. Try again later." >&2; exit 75; }
+    sleep 2
+  done
+}
+give_turn() { [[ $(cat "$turn" 2>/dev/null) != "$1" ]] || rm -f "$turn"; }
+
+touch /tmp/mac-apps.used
+if [[ ${2:-} == give ]]; then give_turn "$1"; exit; fi
+connect
+take_turn "$1"
+setsid flock -n /tmp/mac-apps.wait /mac-desktop/close-unused-apps >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
