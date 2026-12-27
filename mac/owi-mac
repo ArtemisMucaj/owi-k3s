@@ -7,8 +7,8 @@
   stop NAME        shut it down, and do not start it with this machine
   status           the Macs, and whether they run
   ssh NAME [CMD]   a shell in it, or one command
-  screen NAME      how to see it from your phone
   connect NAME     let Hermes use it (then: owi up)
+  disconnect       Hermes no longer uses a Mac, and forgets all about it
   delete NAME      delete it, with everything in it
 
 Each Mac is a folder of ~/.local/share/owi-macs (or $OWI_MACS). README.md of this folder says how it works.
@@ -30,7 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MACS = Path(os.environ.get("OWI_MACS", "~/.local/share/owi-macs")).expanduser()
 BASE = MACS / "base"
-PASSWORDS = HERE.parent / "k8s/desktop.env"  # not for the pods: Hermes must not know them
+PASSWORDS = HERE / "desktop.env"  # not for the pods: Hermes must not know them
 PODS_GATEWAY = "10.42.0.1"  # this machine, seen from the pods of k3s
 
 # Quickemu downloads macOS from Apple and checks it, and makes the serial numbers. Its command does not start the Macs.
@@ -73,25 +73,21 @@ def new_password(length):
     return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(length))
 
 
-def password_of(name, kind, *, generate=False):
-    """The password of a Mac, or of its screen, from k8s/desktop.env. kind: MAC or SCREEN."""
-    key = f"{kind}_PASSWORD_{name.upper().replace('-', '_')}"
+def password_of(name, *, generate=False):
+    """The password of the user of a Mac, from desktop.env."""
+    key = f"MAC_PASSWORD_{name.upper().replace('-', '_')}"
     lines = PASSWORDS.read_text().splitlines() if PASSWORDS.exists() else []
     password = next((line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")), "")
     if not password:
         if not generate:
             die(f"Set {key} in {PASSWORDS}.")
-        password = new_password(16 if kind == "MAC" else 8)
+        password = new_password(16)
         lines = [line for line in lines if not line.startswith(f"{key}=")] + [f"{key}={password}"]
         new = PASSWORDS.with_name("desktop.env.new")
         private(new, "\n".join(lines) + "\n")
         new.replace(PASSWORDS)
-    if not (password.isascii() and password.isprintable()) or password.startswith("-"):
-        die(f"{key} can only have letters without accents, digits and signs, and not start with -.")
-    if kind == "MAC" and len(password) < 4:
-        die(f"{key} needs 4 characters or more.")
-    if kind == "SCREEN" and len(password) > 8:
-        die(f"{key} can have 8 characters at most: VNC ignores the others.")
+    if len(password) < 4 or not (password.isascii() and password.isprintable()) or password.startswith("-"):
+        die(f"{key} needs 4 characters or more: letters without accents, digits and signs. It cannot start with -.")
     return password
 
 
@@ -153,9 +149,8 @@ def machine(folder, *, installer=False):
         "-m", mac["memory"], "-rtc", "base=utc,clock=host", "-device", "virtio-rng-pci",
         # No graphics card: the driver of NVIDIA crashes with the one for macOS. The CPU draws the screen.
         "-vga", "none", "-device", "vmware-svga,vgamem_mb=256", "-display", "none",
-        # Two views of the screen, for this machine only: for your phone, with a password, and for Hermes, through SSH.
-        "-vnc", f"127.0.0.1:{2 * number + 1},websocket=127.0.0.1:{5700 + number},password=on,id=phone",
-        "-vnc", f"127.0.0.1:{2 * number + 2},id=hermes,share=force-shared",
+        # Its screen, for this machine only: Hermes shows it, through SSH.
+        "-vnc", f"127.0.0.1:{screen_port(number) - 5900},share=force-shared",
         "-device", "virtio-serial-pci", "-chardev", "socket,id=agent,path=agent.sock,server=on,wait=off",
         "-device", "virtserialport,chardev=agent,name=org.qemu.guest_agent.0",
         "-device", "qemu-xhci,id=input", "-device", "usb-kbd,bus=input.0", "-device", "usb-tablet,bus=input.0",
@@ -355,8 +350,8 @@ def number_of(folder):
 
 
 def screen_port(number):
-    """Where QEMU gives the screen of a Mac to Hermes: display 2 * number + 2 of VNC, on this machine only."""
-    return 5900 + 2 * number + 2
+    """Where QEMU gives the screen of a Mac, on this machine only."""
+    return 5903 + number
 
 
 def macs():
@@ -378,7 +373,7 @@ def create(name):
         die(f"{name} exists.")
     if not BASE.exists():
         die("Build the base first: owi mac build")
-    password, _ = (password_of(name, kind, generate=True) for kind in ("MAC", "SCREEN"))
+    password = password_of(name, generate=True)
     check_memory(4.5)
     used = {number_of(folder) for folder in macs()}
     number = next(number for number in range(1, 100) if number not in used)
@@ -409,7 +404,7 @@ def create(name):
     start(name)
     say("First session of the user.")
     print(ssh(name, "bash -s", input=(HERE / "provision/session.sh").read_text()))
-    say(f"{name} is ready. See it: owi mac screen {name}. Let Hermes use it: owi mac connect {name}")
+    say(f"{name} is ready. Let Hermes use it: owi mac connect {name}")
 
 
 # --- Running -----------------------------------------------------------------------------------------------------
@@ -421,7 +416,6 @@ StartLimitIntervalSec=0
 [Service]
 Environment=OWI_MACS={macs}
 ExecStart={program} run %i
-ExecStartPost={program} lock-screen-access %i
 ExecStop={program} shut-down %i
 TimeoutStopSec=150
 Restart=on-failure
@@ -490,32 +484,9 @@ def run_machine(name):
     os.execvp(command[0], command)
 
 
-def lock_screen_access(name):
-    """QEMU only takes the password of the screen once it runs."""
-    folder, password = MACS / name, password_of(name, "SCREEN")
-    for _ in range(50):
-        try:
-            with socket.socket(socket.AF_UNIX) as line:
-                line.settimeout(5)
-                line.connect(str(folder / "qmp.sock"))
-                answers = line.makefile("r")
-                answers.readline()
-                for question in ({"execute": "qmp_capabilities"}, {"execute": "set_password", "arguments": {
-                        "protocol": "vnc", "display": "phone", "password": password}}):
-                    line.sendall(json.dumps(question).encode() + b"\n")
-                    while "event" in (answer := json.loads(answers.readline())):
-                        pass
-                    if "error" in answer:
-                        die(answer["error"]["desc"])
-                return
-        except OSError:
-            time.sleep(0.2)
-    die("QEMU does not answer.")
-
-
 def shut_down(name):
     command = ssh_command(name, "IFS= read -r p; printf '%s\\n' \"$p\" | sudo -S -p '' shutdown -h now")
-    subprocess.run(command, text=True, capture_output=True, input=password_of(name, "MAC") + "\n")
+    subprocess.run(command, text=True, capture_output=True, input=password_of(name) + "\n")
     main = os.environ.get("MAINPID")
     while main and Path(f"/proc/{main}").exists():
         time.sleep(0.5)
@@ -526,27 +497,6 @@ def status():
     for folder in macs():
         size = (folder / "disk.qcow2").stat().st_blocks * 512 / 1024 ** 3
         print(f"{folder.name}: {'on' if is_running(folder.name) else 'off'}, {size:.1f} GB on top of the base")
-
-
-def screen(name):
-    folder = find(name)
-    number = number_of(folder)
-    if is_running(name):
-        lock_screen_access(name)  # the password in k8s/desktop.env may be new
-    viewer = MACS / "viewer"
-    if not viewer.exists():
-        run("git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", "v1.7.0",
-            "https://github.com/novnc/noVNC", viewer)
-    if systemctl("is-active", "--quiet", "owi-mac-viewer").returncode:
-        run("systemd-run", "--user", "--quiet", "--collect", "--unit=owi-mac-viewer",
-            sys.executable, "-m", "http.server", "6080", "--bind", "127.0.0.1", "--directory", viewer)
-    host = json.loads(output("tailscale", "status", "--json"))["Self"]["DNSName"].rstrip(".")
-    print(f"""Once, to serve it on your tailnet:
-  sudo tailscale serve --bg --https=8445 http://127.0.0.1:6080
-  sudo tailscale serve --bg --https=8445 --set-path /{name} http://127.0.0.1:{5700 + number}
-Then open: https://{host}:8445/vnc.html?path={name}&resize=scale
-Password of the screen: {password_of(name, "SCREEN")}
-Password of the Mac, if it asks: {password_of(name, "MAC")}""")
 
 
 def connect(name):
@@ -565,19 +515,32 @@ def connect(name):
     say(f"Hermes will use {name}. Apply it: owi up")
 
 
+def disconnect():
+    """Hermes gets back its own desktop and browser. The Mac itself stays: see delete."""
+    hermes = ["kubectl", "-n", "owi", "exec", "deployment/hermes", "-c", "hermes", "--", "setpriv", "--reuid=hermes",
+              "--regid=hermes", "--init-groups", "env", "HOME=/opt/data/home", "bash", "-ec"]
+    run(*hermes, """for home in /opt/data /opt/data/profiles/*/; do
+        [[ -f $home/config.yaml ]] || continue
+        sed -i '/^ *- mac$/d' "$home/config.yaml"  # from its list of plugins
+        rm -rf "$home/plugins/mac" "$home/skills/desktop/mac"
+    done""")
+    shutil.rmtree(HERE / "k8s/connection", ignore_errors=True)
+    say("Hermes forgot the Mac. Apply it: owi up")
+
+
 def delete(name):
     folder = find(name)
     if input(f"Delete {name}, with everything in it? Type its name: ") != name:
         die("Nothing was deleted.")
     stop(name)
     shutil.rmtree(folder)
-    say(f"{name} is deleted. Its passwords stay in k8s/desktop.env.")
+    say(f"{name} is deleted. Its passwords stay in mac/desktop.env.")
 
 
-COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status, "screen": screen,
-            "connect": connect, "delete": delete,
+COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status,
+            "connect": connect, "disconnect": disconnect, "delete": delete,
             # For systemd
-            "run": run_machine, "lock-screen-access": lock_screen_access, "shut-down": shut_down}
+            "run": run_machine, "shut-down": shut_down}
 
 
 def main():

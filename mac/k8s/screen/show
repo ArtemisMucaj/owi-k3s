@@ -1,5 +1,5 @@
 #!/bin/bash
-# screen mac|linux: what the screen view of this bot shows. Close the view and open it again to see the change.
+# show mac|linux: what the screen view of this bot shows. Close the view and open it again to see the change.
 folder=${HERMES_HOME:-/opt/data}/bot-desktop
 case ${1:-} in
   mac | linux)

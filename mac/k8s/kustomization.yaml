@@ -3,12 +3,14 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../k8s
+components:
+  - screen
 patches:
   - path: hermes.yaml
   - path: connection/network.yaml
     target: {kind: NetworkPolicy, name: hermes}
 configMapGenerator:
-  # The commands that Hermes runs, in /mac.
+  # What Hermes runs, in /mac, and the skill.
   - name: hermes-mac
     namespace: owi
     files:
@@ -18,8 +20,6 @@ configMapGenerator:
       - commands/close-unused-apps
       - commands/allow-desktop
       - commands/chrome
-      - commands/screen
-      - commands/launcher.sh
       - commands/SKILL.md
   # Its plugin, for the browser and the desktop of the Mac.
   - name: hermes-mac-plugin
@@ -37,3 +37,11 @@ secretGenerator:
       - connection/known_hosts
       - connection/key
       - connection/screen-port
+# The image of Hermes is only in k8s/hermes.yaml.
+replacements:
+  - source: {kind: Deployment, name: hermes, fieldPath: "spec.template.spec.containers.[name=hermes].image"}
+    targets:
+      - select: {kind: Deployment, name: hermes}
+        fieldPaths:
+          - spec.template.spec.initContainers.[name=mac].image
+          - spec.template.spec.initContainers.[name=mac-screen].image

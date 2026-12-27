@@ -1,6 +1,6 @@
 ---
 name: mac
-description: Tips for the apps of the user's Mac with computer_use - Reminders, Notes, Calendar and others.
+description: The user's Reminders, Notes, Calendar and other apps, on their Mac. Read this when they ask for a reminder, a note or an event, unless they want you to message them at some time.
 ---
 
 # Mac
@@ -16,7 +16,7 @@ Two calls are enough for most tasks. To add a reminder:
 
 Then quit with `{"action": "program", "code": "key('cmd+q')"}`. Leave the app open if the user asks, or if it was open before you.
 
-- **Reminders**: an empty row stays below the new one. Ignore it. To complete one, press the circle before its name.
+- **Reminders**: do not ask for a date if the user gave none. An empty row stays below the new one. Ignore it. To complete one, press the circle before its name.
 - **Notes**: `key('cmd+n');wait(700);type('Title');key('return');type('text')`. It saves by itself.
 - **Calendar**: `press(find(/^Add Event$/)[0].index);wait(700);type('Lunch tomorrow at 13:00');key('return');wait(1000)`. The list then has the event, with its date and times.
 
@@ -29,6 +29,6 @@ Then quit with `{"action": "program", "code": "key('cmd+q')"}`. Leave the app op
 ## The user
 
 - They see the Mac in your screen view, and can take control there. Your calls are then refused: wait until they hand it back.
-- That view can show your Linux desktop instead: run `/mac/screen linux`, and back with `/mac/screen mac`. Tell them to close and open it again.
+- That view can show your Linux desktop instead: run `/mac-screen/show linux`, and back with `/mac-screen/show mac`. Tell them to close and open it again.
 - Never type passwords or codes yourself. For an Apple Account, System Settings or a password in an app, ask them to take control and do it.
 - Ask before you send a message, buy something or delete something.

@@ -8,15 +8,14 @@ spec:
   template:
     spec:
       initContainers:
-        # The plugin and the skill for the Mac go to every bot, always the version of this repository. The Linux desktop of the
-        # image is started by our launcher, so it needs its own launcher under another name.
+        - name: config  # first: it writes the settings of a new Hermes
+        # Every bot gets the plugin and the skill, always the version of this repository. `owi mac disconnect` removes them.
         - name: mac
-          image: docker.io/nousresearch/hermes-agent:v1.1.1-desktop@sha256:6a57c5cd9211dee988807e9e160fbb2ea1f143079ac568c2abb53e66cfb63cf5
+          image: hermes  # kustomization.yaml sets the one of Hermes
           command:
             - bash
             - -ec
             - |
-              cp /opt/hermes/bots/desktop/launcher.sh /linux-desktop/
               for home in /opt/data /opt/data/profiles/*/; do
                 [[ -f $home/config.yaml ]] || continue
                 install -D -m 644 /mac/SKILL.md "$home/skills/desktop/mac/SKILL.md"
@@ -36,14 +35,11 @@ spec:
             - {name: data, mountPath: /opt/data}
             - {name: mac, mountPath: /mac, readOnly: true}
             - {name: mac-plugin, mountPath: /mac-plugin, readOnly: true}
-            - {name: linux-desktop, mountPath: /linux-desktop}
       containers:
         - name: hermes
           volumeMounts:
             - {name: mac, mountPath: /mac, readOnly: true}
             - {name: mac-connection, mountPath: /mac-connection, readOnly: true}
-            - {name: linux-desktop, mountPath: /linux-desktop, readOnly: true}
-            - {name: mac, mountPath: /opt/hermes/bots/desktop/launcher.sh, subPath: launcher.sh, readOnly: true}
       volumes:
         - name: mac
           configMap: {name: hermes-mac, defaultMode: 0555}
@@ -52,5 +48,3 @@ spec:
         # ssh accepts a key that others can read, as long as it is not theirs.
         - name: mac-connection
           secret: {secretName: hermes-mac-connection, defaultMode: 0444}
-        - name: linux-desktop
-          emptyDir: {sizeLimit: 1Mi}

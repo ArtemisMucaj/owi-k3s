@@ -34,15 +34,7 @@ Good to know:
 
 ### A Mac for Hermes
 
-Hermes can use a Mac too, in a virtual machine: for Reminders, Notes and Calendar, and for websites where you are signed in.
-
-```sh
-./owi mac build            # once, about 1 hour
-./owi mac create anna
-./owi mac connect anna && ./owi up
-```
-
-[mac/README.md](mac/README.md) says what it needs, and how to use it.
+Optional: a macOS virtual machine, for Reminders, Notes, Calendar and your websites. Everything about it is in [mac/](mac/README.md).
 
 ## Rakazo
 

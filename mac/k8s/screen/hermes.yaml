@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: owi
+spec:
+  template:
+    spec:
+      initContainers:
+        # Our launcher takes the place of the one of Hermes, and then starts it: so it needs a copy.
+        - name: mac-screen
+          image: hermes  # ../kustomization.yaml sets the one of Hermes
+          command: [cp, /opt/hermes/bots/desktop/launcher.sh, /linux-desktop/]
+          securityContext:
+            runAsUser: 10000  # hermes
+            runAsGroup: 10000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: linux-desktop, mountPath: /linux-desktop}
+      containers:
+        - name: hermes
+          volumeMounts:
+            - {name: mac-screen, mountPath: /mac-screen, readOnly: true}
+            - {name: mac-screen, mountPath: /opt/hermes/bots/desktop/launcher.sh, subPath: launcher.sh, readOnly: true}
+            - {name: linux-desktop, mountPath: /linux-desktop, readOnly: true}
+      volumes:
+        - name: mac-screen
+          configMap: {name: hermes-mac-screen, defaultMode: 0555}
+        - name: linux-desktop
+          emptyDir: {sizeLimit: 1Mi}
