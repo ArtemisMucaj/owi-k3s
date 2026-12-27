@@ -31,8 +31,8 @@ spec:
         - name: speech-to-speech
           image: speech-to-speech:local
           imagePullPolicy: Never
-          # The relay starts it, and lets the live calls of Hermes in on port 9121.
-          command: [python, /realtime/relay.py]
+          # realtime.py starts it, and lets the live calls of Hermes in on port 9121.
+          command: [python, /realtime/realtime.py]
           args:
             - speech-to-speech
             - serve
@@ -71,7 +71,7 @@ spec:
           ports:
             - name: http
               containerPort: 8765
-            - name: relay
+            - name: realtime
               containerPort: 9121
               # Only this machine, for `tailscale serve`.
               hostIP: 127.0.0.1
@@ -83,7 +83,7 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-            - name: relay
+            - name: realtime
               mountPath: /realtime
               readOnly: true
           # It only listens once everything is loaded.
@@ -102,13 +102,13 @@ spec:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {memory: 2Gi}
       volumes:
-        - name: relay
+        - name: realtime
           configMap:
-            name: realtime-relay
+            name: realtime
         - name: tmp
           emptyDir: {}
 ---
-# It asks for no key, so only its relay may reach it.
+# It asks for no key, so only realtime.py may reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
