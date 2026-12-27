@@ -1,6 +1,6 @@
 # owi-k3s
 
-[Hermes](https://github.com/NousResearch/hermes-agent) and [Rakazo](https://github.com/elie222/rakazo) on k3s, with your llama.cpp models on the GPU, and local voices and pictures.
+[Hermes](https://github.com/NousResearch/hermes-agent) on k3s, with your llama.cpp models on the GPU, and local voices and pictures.
 
 ## Setup
 
@@ -36,26 +36,12 @@ Good to know:
 
 Optional: a macOS virtual machine, for Reminders, Notes, Calendar and your websites. Everything about it is in [mac/](mac/README.md).
 
-## Rakazo
-
-Fill in `k8s/rakazo/*.env` (see the `.example` files), and `./owi up` deploys it as Rakazo's own k3s guide describes, computers included.
-
 ## Mistral Vibe and Claude
 
-`openai-endpoint` serves the models of both accounts, to Hermes and Rakazo:
+`openai-endpoint` serves the models of both accounts to Hermes:
 
 - **Vibe**: `./owi login` signs in to Mistral, by opening a link in any browser.
 - **Claude**: uses the token from `claude setup-token` that `./owi up` asks for. The models are `claude-opus`, `claude-sonnet` and `claude-haiku`.
-
-To add them to Rakazo:
-
-1. Get the key: `grep OPENAI_ENDPOINT_API_KEY k8s/.env | cut -d= -f2-`
-2. Open **Settings → Models → Add provider → OpenAI-compatible**.
-3. Paste the URL `http://openai-endpoint.owi:8787/v1`, then the key under **API key**.
-4. Under **Model**, tap the name of the model to use by default. The switches only enable models, and **Save** stays grey until one is chosen.
-5. Tap **Save**.
-
-It can sit next to other OpenAI-compatible connections.
 
 ## Voice
 

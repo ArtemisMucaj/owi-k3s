@@ -1,5 +1,5 @@
 # llama.cpp router on the GPU: every model in llama-models.ini, loaded on demand, one at a time.
-#   - Hermes and Rakazo: http://llama.owi:8080/v1
+#   - Hermes: http://llama.owi:8080/v1
 #   - Docker containers: http://172.17.0.1:1234/v1
 apiVersion: apps/v1
 kind: Deployment
