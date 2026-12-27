@@ -7,7 +7,7 @@ Apple's license only allows macOS on computers of Apple. `owi mac build` accepts
 ## Build one
 
 ```sh
-sudo apt install --no-install-recommends qemu-system-x86 qemu-utils mtools git curl
+sudo apt install --no-install-recommends qemu-system-x86 qemu-utils libspice-server1 mtools git curl
 # macOS does not start without this setting of KVM
 echo 'options kvm ignore_msrs=Y' | sudo tee /etc/modprobe.d/owi-mac.conf
 echo Y | sudo tee /sys/module/kvm/parameters/ignore_msrs
@@ -18,7 +18,7 @@ echo Y | sudo tee /sys/module/kvm/parameters/ignore_msrs
 ./owi up
 ```
 
-It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free disk. Later, the base takes 16 GB and each Mac a few more. A Mac that runs uses 4.2 GB of memory and half a processor core.
+It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free disk. Later, the base takes 16 GB and each Mac a few more. A Mac that runs uses 5 GB of memory, and 1 GB of the graphics card.
 
 ## Use it
 
@@ -59,4 +59,5 @@ They are written for Hermes 1.1.1: check them when you update it.
 - **Network**: Hermes reaches its Mac with SSH, and nothing else on this machine. The Mac reaches the internet, but not your network or this machine: it has a firewall, which only its administrator can change. Hermes does not have that password.
 - **Files**: `~/.local/share/owi-macs`. The disks of the Macs need the one of `base`: do not change it.
 - **No clicks**: Apple's guest agent runs the scripts as root, also in the installer. macOS only starts it in a virtual machine, and Apple refuses accounts there. So a finished Mac no longer sees that it is one.
-- **No graphics card**: the driver of NVIDIA crashes with the one for macOS. The processor draws the screen.
+- **Graphics card**: macOS draws with the one of this machine, through [Reims](https://github.com/steelbrain/reims-vgpu), a virtual graphics card. Linux and the AI models keep using it too. It needs Linux 7.2 or later. Without that, the processor draws the screen, and the Mac works the same. `journalctl --user -u owi-mac@anna | grep draws` says which one it is.
+- **Update Reims**: change `REIMS` and `REIMS_SHA256` in `vm/macs`, then stop and start the Mac. They delete old versions after some days. A Mac that has one keeps it.
