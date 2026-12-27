@@ -1,0 +1,3 @@
+name: mac
+version: "1.0.0"
+description: "browser_exec and browser_vault also work in Chrome on the Mac: in sessions whose name starts with mac-."

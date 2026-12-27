@@ -8,7 +8,7 @@ spec:
   template:
     spec:
       initContainers:
-        # The skill for the Mac goes to every bot, always the version of this repository. The Linux desktop of the
+        # The plugin and the skill for the Mac go to every bot, always the version of this repository. The Linux desktop of the
         # image is started by our launcher, so it needs its own launcher under another name.
         - name: mac
           image: docker.io/nousresearch/hermes-agent:v1.1.1-desktop@sha256:6a57c5cd9211dee988807e9e160fbb2ea1f143079ac568c2abb53e66cfb63cf5
@@ -18,28 +18,37 @@ spec:
             - |
               cp /opt/hermes/bots/desktop/launcher.sh /linux-desktop/
               for home in /opt/data /opt/data/profiles/*/; do
-                [[ -d $home ]] || continue
-                install -d -o hermes -g hermes "$home/skills" "$home/skills/desktop" "$home/skills/desktop/mac"
-                install -m 644 -o hermes -g hermes /mac/SKILL.md "$home/skills/desktop/mac/SKILL.md"
+                [[ -f $home/config.yaml ]] || continue
+                install -D -m 644 /mac/SKILL.md "$home/skills/desktop/mac/SKILL.md"
+                install -D -m 644 -t "$home/plugins/mac" /mac-plugin/plugin.yaml /mac-plugin/__init__.py
+                # Once. If you disable it in Hermes, it stays disabled.
+                grep -qE '^ +- mac$' "$home/config.yaml" || HERMES_HOME=${home%/} hermes plugins enable --no-allow-tool-override mac
               done
           securityContext:
-            runAsUser: 0
+            runAsUser: 10000  # hermes
+            runAsGroup: 10000
             allowPrivilegeEscalation: false
-            capabilities: {drop: [ALL], add: [CHOWN, DAC_OVERRIDE, FOWNER]}
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: HOME, value: /tmp}
           volumeMounts:
             - {name: data, mountPath: /opt/data}
             - {name: mac, mountPath: /mac, readOnly: true}
+            - {name: mac-plugin, mountPath: /mac-plugin, readOnly: true}
             - {name: linux-desktop, mountPath: /linux-desktop}
       containers:
         - name: hermes
           volumeMounts:
             - {name: mac, mountPath: /mac, readOnly: true}
+            - {name: mac-plugin, mountPath: /mac-plugin, readOnly: true}
             - {name: mac-connection, mountPath: /mac-connection, readOnly: true}
             - {name: linux-desktop, mountPath: /linux-desktop, readOnly: true}
             - {name: mac, mountPath: /opt/hermes/bots/desktop/launcher.sh, subPath: launcher.sh, readOnly: true}
       volumes:
         - name: mac
           configMap: {name: hermes-mac, defaultMode: 0555}
+        - name: mac-plugin
+          configMap: {name: hermes-mac-plugin}
         # ssh accepts a key that others can read, as long as it is not theirs.
         - name: mac-connection
           secret: {secretName: hermes-mac-connection, defaultMode: 0444}

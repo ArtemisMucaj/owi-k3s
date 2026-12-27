@@ -17,10 +17,17 @@ configMapGenerator:
       - commands/cua-driver
       - commands/open-app
       - commands/close-app
-      - commands/browser
+      - commands/chrome
       - commands/screen
       - commands/launcher.sh
       - commands/SKILL.md
+  # Its plugin for Chrome on the Mac.
+  - name: hermes-mac-plugin
+    namespace: owi
+    files:
+      - plugin/plugin.yaml
+      - plugin/__init__.py
+      - plugin/check.py
 secretGenerator:
   - name: hermes-mac-connection
     namespace: owi

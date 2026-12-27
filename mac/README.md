@@ -22,6 +22,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 ## Use it
 
 - **Ask Hermes**: "Add a reminder on the Mac: buy milk."
+- **Websites**: "On the Mac, sign in to example.com." It uses Chrome there, and the vault of Hermes for the password: if it is not saved, Hermes asks you for it. Each bot has its own vault, but they share the sign-ins of Chrome.
 - **Watch it**: the screen view of the bot shows the Mac. You can take control there, and Hermes waits. To see its Linux desktop instead, ask Hermes, or run `/mac/screen linux` in its terminal.
 - **From your phone**: `./owi mac screen anna` prints the address and the password.
 - **Apple Account**: take control, and sign in in System Settings. Use a second account and share your lists with it: Apple could lock an account that it finds in a virtual machine, and Hermes can use all that the account can see.
@@ -44,10 +45,11 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 | `provision/user.sh` | What is different in each: the user, the passwords and the keys |
 | `provision/session.sh` | Checks that Hermes can use it |
 | `k8s/commands/` | The commands of Hermes, in `/mac`, and the skill that explains them |
+| `k8s/plugin/` | Lets the browser tools and the vault of Hermes use Chrome on the Mac |
 
 - **No clicks**: Apple's guest agent runs the scripts as root, also in the installer. macOS only starts it in a virtual machine, and Apple refuses accounts there. So a finished Mac no longer sees that it is one.
 - **Protections**: System Integrity Protection is off while the base is built, because only then can a script allow cua-driver to use the screen. It is on in every Mac.
 - **Network**: Hermes reaches its Mac with SSH, and nothing else on this machine. The Mac reaches the internet, but not your network or this machine: it has a firewall, which only its administrator can change. Hermes does not have that password.
 - **Files**: `~/.local/share/owi-macs`, and the passwords in `k8s/desktop.env`. The disks of the Macs need the one of `base`: do not change it.
 - **No graphics card**: the driver of NVIDIA crashes with the one that Quickemu has for macOS. The processor draws the screen.
-- Hermes updates: `k8s/commands/launcher.sh` and `k8s/hermes.yaml` are written for Hermes 1.1.1. Check them when you update it, and `DRIVER_VERSION` in `owi-mac`.
+- **Hermes updates**: `k8s/commands/launcher.sh`, `k8s/plugin/` and `k8s/hermes.yaml` are written for Hermes 1.1.1. When you update it, run `./owi mac check`, which signs in on a page with a made-up login, and compare `DRIVER_VERSION` in `owi-mac`.

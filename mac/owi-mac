@@ -9,6 +9,7 @@
   ssh NAME [CMD]   a shell in it, or one command
   screen NAME      how to see it from your phone
   connect NAME     let Hermes use it (then: owi up)
+  check            whether Hermes can browse on its Mac, and its vault can sign in there
   delete NAME      delete it, with everything in it
 
 Each Mac is a folder of ~/.local/share/owi-macs (or $OWI_MACS). README.md of this folder says how it works.
@@ -565,6 +566,14 @@ def connect(name):
     say(f"Hermes will use {name}. Apply it: owi up")
 
 
+def check():
+    """With a made-up login, as the user of Hermes."""
+    command = ["kubectl", "-n", "owi", "exec", "deployment/hermes", "-c", "hermes", "--", "setpriv", "--reuid=hermes",
+               "--regid=hermes", "--init-groups", "env", "HOME=/opt/data/home", "/opt/hermes/.venv/bin/python",
+               "/mac-plugin/check.py"]
+    sys.exit(subprocess.run(command).returncode)
+
+
 def delete(name):
     folder = find(name)
     if input(f"Delete {name}, with everything in it? Type its name: ") != name:
@@ -575,7 +584,7 @@ def delete(name):
 
 
 COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status, "screen": screen,
-            "connect": connect, "delete": delete,
+            "connect": connect, "check": check, "delete": delete,
             # For systemd
             "run": run_machine, "lock-screen-access": lock_screen_access, "shut-down": shut_down}
 

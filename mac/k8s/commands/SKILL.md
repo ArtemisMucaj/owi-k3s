@@ -8,9 +8,9 @@ description: Use the user's Mac. For Apple apps (Reminders, Notes, Calendar, Mes
 You have two desktops. Your own runs Linux: `computer_use` and `browser_exec` work there. The other one is a Mac (macOS, 1024x768), in a virtual machine next to you. You reach it from your terminal, with the commands in `/mac`.
 
 - **Apps**: `/mac/open-app`, `/mac/cua-driver` and `/mac/close-app`.
-- **Websites**: `/mac/browser`, which uses Chrome on the Mac. Use your own browser when the page needs no sign-in of the user.
+- **Websites**: `browser_exec`, in a session that starts with `mac-`. Use the Mac if the user asks for it, or is signed in there. Otherwise, use your own browser.
 
-Every command takes a session: a short label for your task, like `buy-milk`. Use the same one in the whole task, and another one for each task. The Mac has one screen, so one bot uses its apps at a time: the commands wait for your turn. Chrome has no such limit.
+Everything takes a session: a short label for your task, like `buy-milk`. Use the same one in the whole task, and another one for each task. The Mac has one screen, so one bot uses its apps at a time: the commands wait for your turn. Chrome has no such limit.
 
 ## Apps
 
@@ -48,18 +48,16 @@ What you need to know:
 
 ## Websites
 
-`/mac/browser` runs Python in your own tab of Chrome:
+Use `browser_exec` with a `session` that starts with `mac-`, like `mac-my-task`: it runs in your own tab of Chrome on the Mac. Everything else works as usual. Without `mac-`, it is your own browser, on Linux.
 
-```sh
-/mac/browser my-task <<'PY'
+```python
 new_tab("https://example.com")
 wait_for_load()
 print(js("document.body.innerText")[:3000])
-PY
-/mac/browser my-task close
 ```
 
-It has the helpers of `browser_exec`: `new_tab(url)` first, then `goto_url(url)`, `wait_for_load()`, `page_info()`, `js(code)`, `fill_input(selector, text)`, `click_at_xy(x, y)`, `press_key(key)`. Your tab stays open until you close it, as on the last line above: always do that when you finish, but not before a step that needs the page.
+- **Sign in** with `browser_vault`: open the page with `browser_exec`, then `list`, `fill`, and submit. It fills the page that you used last. If the login is not saved, `save_login` asks the user for it.
+- **When you finish**, run `finish()` in the same session. It closes your tabs, and Chrome if nobody else uses it. Not before a step that needs the page.
 
 Use Safari (`/mac/open-app com.apple.Safari my-task https://example.com`) only if the user asks for it: it is slower, because you use it like any other app.
 
@@ -67,6 +65,6 @@ Use Safari (`/mac/open-app com.apple.Safari my-task https://example.com`) only i
 
 - They see the Mac in your screen view, and can take control there. The commands then stop: wait until they hand it back.
 - That view can show your Linux desktop instead: `/mac/screen linux`, and back with `/mac/screen mac`. Tell them to close and open it again.
-- Never type passwords or codes, sign in to an Apple Account, or change System Settings: ask them to take control and do it.
+- Never type passwords or codes yourself: on websites, use `browser_vault`. For an Apple Account, System Settings or a password in an app, ask them to take control and do it.
 - Ask before you send a message, buy something or delete something.
 - If the Mac does not answer, it is off. Tell them.
