@@ -30,7 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MACS = Path(os.environ.get("OWI_MACS", "~/.local/share/owi-macs")).expanduser()
 BASE = MACS / "base"
-PASSWORDS = HERE.parent / "k8s/mac.env"  # not for the pods: Hermes must not know them
+PASSWORDS = HERE.parent / "k8s/desktop.env"  # not for the pods: Hermes must not know them
 PODS_GATEWAY = "10.42.0.1"  # this machine, seen from the pods of k3s
 
 # Quickemu downloads macOS from Apple and checks it, and makes the serial numbers. Its command does not start the Macs.
@@ -74,7 +74,7 @@ def new_password(length):
 
 
 def password_of(name, kind, *, generate=False):
-    """The password of a Mac, or of its screen, from k8s/mac.env. kind: MAC or SCREEN."""
+    """The password of a Mac, or of its screen, from k8s/desktop.env. kind: MAC or SCREEN."""
     key = f"{kind}_PASSWORD_{name.upper().replace('-', '_')}"
     lines = PASSWORDS.read_text().splitlines() if PASSWORDS.exists() else []
     password = next((line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")), "")
@@ -83,7 +83,7 @@ def password_of(name, kind, *, generate=False):
             die(f"Set {key} in {PASSWORDS}.")
         password = new_password(16 if kind == "MAC" else 8)
         lines = [line for line in lines if not line.startswith(f"{key}=")] + [f"{key}={password}"]
-        new = PASSWORDS.with_name("mac.env.new")
+        new = PASSWORDS.with_name("desktop.env.new")
         private(new, "\n".join(lines) + "\n")
         new.replace(PASSWORDS)
     if not (password.isascii() and password.isprintable()) or password.startswith("-"):
@@ -532,7 +532,7 @@ def screen(name):
     folder = find(name)
     number = number_of(folder)
     if is_running(name):
-        lock_screen_access(name)  # the password in k8s/mac.env may be new
+        lock_screen_access(name)  # the password in k8s/desktop.env may be new
     viewer = MACS / "viewer"
     if not viewer.exists():
         run("git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", "v1.7.0",
@@ -571,7 +571,7 @@ def delete(name):
         die("Nothing was deleted.")
     stop(name)
     shutil.rmtree(folder)
-    say(f"{name} is deleted. Its passwords stay in k8s/mac.env.")
+    say(f"{name} is deleted. Its passwords stay in k8s/desktop.env.")
 
 
 COMMANDS = {"build": build, "create": create, "start": start, "stop": stop, "status": status, "screen": screen,
