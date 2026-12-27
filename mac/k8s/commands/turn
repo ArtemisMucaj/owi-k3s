@@ -6,4 +6,4 @@ touch /tmp/mac-apps.used
 if [[ ${2:-} == give ]]; then give_turn "$1"; exit; fi
 connect
 take_turn "$1"
-setsid flock -n /tmp/mac-apps.wait /mac/tidy >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
+setsid flock -n /tmp/mac-apps.wait /mac/close-unused-apps >/dev/null 2>&1 </dev/null &  # stops at once if one runs already

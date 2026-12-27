@@ -15,7 +15,7 @@ configMapGenerator:
       - commands/ssh_config
       - commands/common
       - commands/turn
-      - commands/tidy
+      - commands/close-unused-apps
       - commands/allow-desktop
       - commands/chrome
       - commands/screen
