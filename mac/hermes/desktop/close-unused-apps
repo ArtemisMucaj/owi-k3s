@@ -2,7 +2,7 @@
 # Quits the apps of the Mac once nobody used them for 5 minutes, neither a bot nor the user. `turn` starts this.
 # Not the ones that another part closes by itself (keep-apps). An app with unsaved work asks, and stays open.
 . /mac/common
-used=/tmp/mac-apps.used
+used=/mac-turns/apps.used
 keep=$(cat /mac-*/keep-apps 2>/dev/null | tr '\n' ' ')
 while sleep 60; do
   [[ -n $(find "$used" -mmin +5) ]] || continue

@@ -1,0 +1,34 @@
+# A Mac for one Hermes. All of them share the same.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# Each one works without the others: to remove it, delete its line, its folder in .. and the one in mac/hermes/.
+components:
+  - ../desktop
+  - ../browser
+  - ../screen
+# What they share: the connection to the Mac, what installs them, and the start of the skill.
+patches:
+  - path: hermes.yaml
+configMapGenerator:
+  - name: hermes-mac
+    namespace: owi
+    files:
+      - ../../../mac/hermes/ssh_config
+      - ../../../mac/hermes/common
+      - ../../../mac/hermes/install
+      - ../../../mac/hermes/SKILL.md
+secretGenerator:
+  - name: hermes-mac-connection
+    namespace: owi
+    files:
+      - ../../../mac/hermes/connection/ssh_config
+      - ../../../mac/hermes/connection/known_hosts
+      - ../../../mac/hermes/connection/key
+      - ../../../mac/hermes/connection/screen
+      - ../../../mac/hermes/connection/driver
+# The image of Hermes is only in k8s/hermes/app/hermes.yaml.
+replacements:
+  - source: {kind: Deployment, name: hermes, fieldPath: "spec.template.spec.containers.[name=hermes].image"}
+    targets:
+      - select: {kind: Deployment, name: hermes}
+        fieldPaths: ["spec.template.spec.initContainers.[name=mac].image"]

@@ -1,0 +1,12 @@
+# Whose turn it is on the Mac. Every Hermes mounts it, so that their bots wait for each other.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mac-turns
+  namespace: owi
+spec:
+  accessModes: [ReadWriteOnce]  # by one machine, not by one pod
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Mi

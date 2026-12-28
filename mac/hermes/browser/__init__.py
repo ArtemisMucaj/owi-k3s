@@ -12,8 +12,8 @@ import subprocess
 
 MAC, LINUX = "mac-", "linux-"
 CHROME = "http://127.0.0.1:9222"
-# One at a time. -o: what chrome leaves running must not keep the lock.
-START = ["flock", "-o", "-w", "90", "/tmp/mac-chrome.lock", "/mac-browser/chrome"]
+# One at a time, also with the other Hermes. -o: what chrome leaves running must not keep the lock.
+START = ["flock", "-o", "-w", "90", "/mac-turns/chrome.lock", "/mac-browser/chrome"]
 USER_HAS_CONTROL = 75
 ABOUT = (
     " This browser is Chrome on the user's Mac, where they may be signed in. If the Mac is not available, the code runs in "

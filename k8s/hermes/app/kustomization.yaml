@@ -1,0 +1,18 @@
+# One Hermes, without the services that it uses.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - hermes.yaml
+configMapGenerator:
+  # What Hermes starts with.
+  - name: hermes-config
+    namespace: owi
+    files:
+      - ../../../services/hermes/config.yaml
+      - ../../../services/hermes/prepare.sh
+  # Its plugin for live calls.
+  - name: hermes-realtime
+    namespace: owi
+    files:
+      - ../../../plugins/realtime/plugin.yaml
+      - ../../../plugins/realtime/__init__.py

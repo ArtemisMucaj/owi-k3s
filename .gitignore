@@ -4,3 +4,5 @@ __pycache__/
 .speech-to-speech-image-id
 .parakeet-image-id
 .images-image-id
+# Made by owi, for each Hermes that `owi hermes add` made.
+k8s/hermes-another/*/

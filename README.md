@@ -17,7 +17,7 @@ Run `./owi` to see the other commands.
 
 | Folder | What is in it |
 |---|---|
-| `k8s/` | The Kubernetes manifests, and nothing else: `hermes/` is Hermes with all its services, `hermes-macos-desktop/` connects it to [its Mac](mac/README.md), `traefik/` is a setting that `./owi install` gives to k3s |
+| `k8s/` | The Kubernetes manifests, and nothing else: `hermes/` is Hermes with all its services, `hermes-another/` makes [more of them](#more-than-one-hermes), `hermes-macos-desktop/` connects them to [their Mac](mac/README.md), `traefik/` is a setting that `./owi install` gives to k3s |
 | `services/` | One folder for each service: its code, its Dockerfile and its settings |
 | `plugins/` | The plugins of Hermes |
 | `mac/` | The Mac for Hermes, optional |
@@ -43,9 +43,26 @@ Good to know:
 - Only the plugins and skills in use are on. `hermes plugins enable <name>` brings a plugin back. Skills are listed in `skills.external_dirs`, and an update adds no others.
 - `services/hermes/config.yaml` holds the whole setup: a new Hermes starts with the same models, plugins and skills. It is only used for the first start. After that, change the settings in Hermes, and here too if the next one should have them.
 
+### More than one Hermes
+
+For the people you live with, or to share some bots:
+
+```sh
+./owi hermes add anna       # any name, and as many as you want
+./owi tailscale             # serves each one on its own port
+./owi hermes                # their addresses, and how to get their passwords
+./owi hermes remove anna    # deletes it, with its bots, chats and memory
+```
+
+- Each has its own bots, chats, memory, settings and password. Whoever signs in to one sees everything in it, so a shared one has no private chats.
+- They share the models, the voice, the pictures and your Claude plan, and [the Mac](mac/README.md) with its sign-ins.
+- To see the bots of several in one app, add the others in **Settings → Machines** of the desktop app.
+- Each uses about 0.5 GB of memory, and up to 1.5 GB with its desktop and browser.
+- Their names stay on this machine: git ignores `services/hermes/NAME.env`, which has the port and the keys of each one. Keep these files.
+
 ### A Mac for Hermes
 
-Optional: a macOS virtual machine, for Reminders, Notes, Calendar and your websites. Everything about it is in [mac/](mac/README.md).
+Optional: a macOS virtual machine, for Reminders, Notes, Calendar and your websites. Every Hermes uses the same one. Everything about it is in [mac/](mac/README.md).
 
 ## Mistral Vibe and Claude
 

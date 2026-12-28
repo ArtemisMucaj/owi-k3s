@@ -12,7 +12,7 @@ configMapGenerator:
       - ../../../mac/hermes/screen/show
       - ../../../mac/hermes/screen/user-has-control
       - ../../../mac/hermes/screen/skill.md
-# The image of Hermes is only in k8s/hermes/hermes.yaml.
+# The image of Hermes is only in k8s/hermes/app/hermes.yaml.
 replacements:
   - source: {kind: Deployment, name: hermes, fieldPath: "spec.template.spec.containers.[name=hermes].image"}
     targets:

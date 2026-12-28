@@ -10,7 +10,8 @@ resources:
   - parakeet.yaml
   - speech-to-speech.yaml
   - images.yaml
-  - hermes.yaml
+  - app
+  - hermes-network.yaml
 
 # k8s/ only has manifests. The files below are outside of it, so `kubectl apply -k` refuses them: use `owi up`.
 configMapGenerator:
@@ -24,18 +25,6 @@ configMapGenerator:
     namespace: owi
     files:
       - ../../services/parakeet/voices.yaml
-  # What Hermes starts with.
-  - name: hermes-config
-    namespace: owi
-    files:
-      - ../../services/hermes/config.yaml
-      - ../../services/hermes/prepare.sh
-  # Its plugin for live calls.
-  - name: hermes-realtime
-    namespace: owi
-    files:
-      - ../../plugins/realtime/plugin.yaml
-      - ../../plugins/realtime/__init__.py
   # What starts speech-to-speech, and lets the live calls of Hermes in.
   - name: realtime
     namespace: owi

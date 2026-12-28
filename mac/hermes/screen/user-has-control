@@ -3,4 +3,5 @@
 for desktop in /opt/data/bot-desktop /opt/data/profiles/*/bot-desktop; do
   [[ $(readlink "$desktop/rfb.sock") == rfb-mac.sock ]] && grep -qs '"holder": "human"' "$desktop/lease.json" && exit
 done
-exit 1
+# Or in one of another Hermes, up to half a second later: launcher.sh keeps these files fresh.
+[[ -n $(find /mac-turns -name 'user-*' -newermt '5 seconds ago' 2>/dev/null) ]]

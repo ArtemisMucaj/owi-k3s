@@ -1,0 +1,40 @@
+# Every Hermes reaches the models, the voice, pictures and the internet, but not the rest of the cluster or the LAN.
+# Nothing in the cluster may connect to one.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hermes
+  namespace: owi
+spec:
+  podSelector:
+    matchLabels:
+      role: hermes
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels: {app: openai-endpoint}
+      ports:
+        - port: 8787
+    - to:
+        - podSelector:
+            matchLabels: {app: llama}
+        - podSelector:
+            matchLabels: {app: images}
+        - podSelector:
+            matchLabels: {app: parakeet}
+      ports:
+        - port: 8080
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

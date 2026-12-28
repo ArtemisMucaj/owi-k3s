@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hermes and its Mac:
 
-  connect NAME     let Hermes use it (then: owi up)
+  connect NAME     let every Hermes use it (then: owi up)
   disconnect       Hermes no longer uses a Mac, and forgets all about it (then: owi up)
 """
 import json
@@ -43,8 +43,11 @@ def connect(name):
 
 
 def disconnect():
-    subprocess.run(["kubectl", "-n", "owi", "exec", "deployment/hermes", "-c", "hermes", "--",
-                    "setpriv", "--reuid=hermes", "--regid=hermes", "--init-groups", "bash", "-ec", FORGET], check=True)
+    every = subprocess.run(["kubectl", "-n", "owi", "get", "deployments", "-l", "role=hermes", "-o", "name"],
+                           check=True, stdout=subprocess.PIPE, text=True).stdout.split()
+    for hermes in every:
+        subprocess.run(["kubectl", "-n", "owi", "exec", hermes, "-c", "hermes", "--",
+                        "setpriv", "--reuid=hermes", "--regid=hermes", "--init-groups", "bash", "-ec", FORGET], check=True)
     shutil.rmtree(CONNECTION, ignore_errors=True)
     print("Hermes forgot the Mac. Next: owi up")
 

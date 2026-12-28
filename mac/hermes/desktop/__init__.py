@@ -8,6 +8,7 @@ import functools
 import hashlib
 import json
 import os
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -107,7 +108,8 @@ def turn(session, *give):
 
 
 def name_of(session):
-    return hashlib.sha256(f"{os.environ.get('HERMES_HOME')} {tool._scoped_sid(session)}".encode()).hexdigest()[:12]
+    here = f"{socket.gethostname()} {os.environ.get('HERMES_HOME')}"  # another Hermes has the same folders
+    return hashlib.sha256(f"{here} {tool._scoped_sid(session)}".encode()).hexdigest()[:12]
 
 
 def answered(session_id=None, **about):

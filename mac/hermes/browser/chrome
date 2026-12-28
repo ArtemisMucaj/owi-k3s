@@ -2,7 +2,7 @@
 # Starts Chrome on the Mac, and lets Hermes reach it at 127.0.0.1:9222. The plugin runs this before each use.
 # Chrome closes after 30 minutes without use: `chrome wait` runs until then.
 . /mac/common
-used=/tmp/mac-chrome.used
+used=/mac-turns/chrome.used  # every Hermes shares this folder
 if [[ ${1:-} == wait ]]; then
   while sleep 60; do
     [[ -n $(find "$used" -mmin +30) ]] || continue
@@ -13,7 +13,7 @@ if [[ ${1:-} == wait ]]; then
 fi
 wait_for_user
 touch "$used"
-setsid flock -n /tmp/mac-chrome.wait "$0" wait >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
+setsid flock -n /mac-turns/chrome.wait "$0" wait >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
 listening() { curl -fs -m 5 -o /dev/null http://127.0.0.1:9222/json/version; }
 listening && exit
 connect

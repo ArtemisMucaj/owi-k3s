@@ -14,7 +14,7 @@ echo Y | sudo tee /sys/module/kvm/parameters/ignore_msrs
 
 ./owi mac build            # once: downloads and installs macOS. About 1 hour, without a question
 ./owi mac create anna      # a new Mac, in about 5 minutes
-./owi mac connect anna     # Hermes will use it
+./owi mac connect anna     # every Hermes will use it
 ./owi up
 ```
 
@@ -23,14 +23,14 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 ## Use it
 
 - **Ask Hermes**: "Add a reminder: buy milk." If the Mac is off, the bots use their Linux desktop and browser, and say so.
-- **Watch it**: the screen view of each bot shows the Mac. You can take control there, and all bots wait.
+- **Watch it**: the screen view of each bot shows the Mac. You can take control there, and all bots wait, also those of another Hermes.
 - **Apple Account**: take control, and sign in in System Settings. Use a second account and share your lists with it: Apple could lock an account that it finds in a virtual machine, and Hermes can use all that the account can see.
 - **Passwords of websites**: the vault of Hermes fills them in. Each bot has its own vault, but they share the sign-ins of Chrome.
 - **Approvals**: the bots click and type without asking, on the Mac and on Linux (`cua:` in the `command_allowlist` of each bot).
 - **Closing**: apps close after 5 minutes without use, and Chrome after 30.
 - **On and off**: `./owi mac start anna` and `./owi mac stop anna`. A Mac that is on starts again with this machine.
 - **Updates**: macOS does not update by itself. Once a month, take control and open Software Update.
-- **Several people**: one Mac for each, because a Mac has one Apple Account. This repository runs one Hermes: a second one needs its own namespace.
+- **Several Hermes**: they share this Mac, with its Apple Account and the sign-ins of Chrome. So the bots of each one can see all of it. They take turns on its screen, and all of them wait while someone has control.
 
 ## The parts
 
@@ -44,7 +44,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 | `hermes/browser/` | `browser_exec` and the vault use Chrome on the Mac | |
 | `hermes/screen/` | The Mac in the screen view of the bots | [hermes-agent#168134](https://github.com/NousResearch/hermes-agent/pull/168134), screens from a plugin |
 
-**To replace one of the last three**, delete its folder here and in `k8s/hermes-macos-desktop/`, and its line in `k8s/hermes-macos-desktop/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/install` says what a part can have.
+**To replace one of the last three**, delete its folder here and in `k8s/hermes-macos-desktop/`, and its line in `k8s/hermes-macos-desktop/app/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/install` says what a part can have.
 
 They are written for Hermes 1.1.1: check them when you update it.
 

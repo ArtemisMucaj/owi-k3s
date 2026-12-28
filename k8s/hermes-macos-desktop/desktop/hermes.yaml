@@ -7,7 +7,7 @@ spec:
   template:
     spec:
       initContainers:
-        - name: mac  # of ../hermes.yaml, which installs the plugin
+        - name: mac  # of ../app/hermes.yaml, which installs the plugin
           volumeMounts:
             - {name: mac-desktop, mountPath: /mac-desktop, readOnly: true}
       containers:
