@@ -48,17 +48,17 @@ Good to know:
 For the people you live with, or to share some bots:
 
 ```sh
-./owi hermes create NAME    # any name, and as many as you want
+./owi hermes create         # as many as you want. Each gets a random ID, like k3x9ab
 ./owi tailscale             # serves each one on its own port
 ./owi hermes                # their addresses, and how to get their passwords
-./owi hermes delete NAME    # deletes it, with its bots, chats and memory
+./owi hermes delete ID      # deletes it, with its bots, chats and memory
 ```
 
 - Each has its own bots, chats, memory, settings and password. Whoever signs in to one sees everything in it, so a shared one has no private chats.
 - They share the models, the voice, the pictures and your Claude plan, and [the Mac](mac/README.md) with its sign-ins.
 - To see the bots of several in one app, add the others in **Settings → Machines** of the desktop app.
 - Each uses about 0.5 GB of memory, and up to 1.5 GB with its desktop and browser.
-- Their names stay on this machine: git ignores `services/hermes/NAME.env`, which has the port and the keys of each one. Keep these files.
+- You name them in your apps. The ID says nothing about who uses it, and stays on this machine: git ignores `services/hermes/ID.env`, which has the port and the keys of each one. Keep these files.
 
 ### A Mac for Hermes
 

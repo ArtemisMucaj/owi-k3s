@@ -12,7 +12,7 @@ IMAGE_MODELS=/home/amucaj/.cache/image-models  # the folder k8s/hermes/images.ya
 VOICE_MODELS=/home/amucaj/.cache/voice-models  # the folder k8s/hermes/parakeet.yaml mounts
 NS=owi
 ENV_FILE=.env
-HERMES_ENV_FILE=services/hermes/.env  # and services/hermes/NAME.env for the others
+HERMES_ENV_FILE=services/hermes/.env  # and services/hermes/ID.env for the others
 HERMES_PORT=8444
 GH_VERSION=2.108.0  # for Hermes
 GH_SHA256=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
@@ -26,13 +26,13 @@ Usage: $0 <command>
                      and download the models for pictures
   up                 apply everything (fills generated keys in $ENV_FILE)
   hermes             every Hermes, with its address and how to get its password
-  hermes create NAME another Hermes, with its own data, bots and password
-  hermes delete NAME delete it, with everything in it
+  hermes create      another Hermes, with its own data, bots and password. It gets a random ID
+  hermes delete ID   delete it, with everything in it
   login              sign in to Mistral Vibe, for the models of openai-endpoint
   tailscale          serve every Hermes on your tailnet, the first one at https://<machine>:8444
   mac <command>      a Mac for Hermes, in a virtual machine: run '$0 mac' to see its commands
   status             show what's running
-  logs <name>        follow logs: hermes, hermes-NAME, llama, openai-endpoint, speech-to-speech, parakeet or images
+  logs <name>        follow logs: hermes, hermes-ID, llama, openai-endpoint, speech-to-speech, parakeet or images
 EOF
 }
 
@@ -185,7 +185,7 @@ apply() { render "$1" | kubectl apply -f -; }
 
 has_mac() { [[ -f mac/hermes/connection/key ]]; }  # once `owi mac connect` chose one: see mac/README.md
 
-# The names that `owi hermes create` gave. Only this machine knows them: git ignores their files.
+# The IDs that `owi hermes create` gave. Only this machine knows them: git ignores their files.
 others() {
   local file
   for file in services/hermes/*.env; do
@@ -195,13 +195,13 @@ others() {
 
 port_of() { sed -n 's/^HERMES_PORT=//p' "services/hermes/$1.env"; }
 
-# manifests_of NAME: writes them from the template, and prints their folder.
+# manifests_of ID: writes them from the template, and prints their folder.
 manifests_of() {
   local folder=k8s/hermes-tpl/$1 port
   port=$(port_of "$1")
   [[ $port =~ ^[0-9]+$ ]] || die "services/hermes/$1.env has no HERMES_PORT."
   mkdir -p "$folder"
-  sed -e "s/@NAME@/$1/g; s/@PORT@/$port/g" -e "$(has_mac || echo '/# only with a Mac$/d')" \
+  sed -e "s/@ID@/$1/g; s/@PORT@/$port/g" -e "$(has_mac || echo '/# only with a Mac$/d')" \
     k8s/hermes-tpl/template.yaml >"$folder/kustomization.yaml"
   echo "$folder"
 }
@@ -210,15 +210,15 @@ up() {
   fill_env
   if has_mac; then apply k8s/hermes-macos-desktop; else apply k8s/hermes; fi
   finish hermes
-  local name folder
-  for name in $(others); do
-    folder=$(manifests_of "$name")
+  local id folder
+  for id in $(others); do
+    folder=$(manifests_of "$id")
     apply "$folder"
-    finish "hermes-$name"
+    finish "hermes-$id"
   done
   echo
   echo "Hermes: http://127.0.0.1:9120 on this machine, or './owi tailscale' for your other devices"
-  for name in $(others); do echo "$name: http://127.0.0.1:$(port_of "$name")"; done
+  for id in $(others); do echo "$id: http://127.0.0.1:$(port_of "$id")"; done
 }
 
 # finish DEPLOYMENT: waits for this Hermes, and installs what its image does not have.
@@ -233,53 +233,61 @@ finish() {
 hermes() {
   case "${1:-}" in
     "") list_hermes ;;
-    create) create_hermes "${2:-}" ;;
+    create) [[ $# == 1 ]] || die "Usage: $0 hermes create. It gets a random ID."; create_hermes ;;
     delete) delete_hermes "${2:-}" ;;
-    *) die "Usage: $0 hermes [create NAME | delete NAME]" ;;
+    *) die "Usage: $0 hermes [create | delete ID]" ;;
   esac
 }
 
 list_hermes() {
-  local url name
+  local url id
   url=$(tailscale_url)
   echo "Sign in as admin. The passwords:"
   echo "  hermes  $url:$HERMES_PORT  grep AUTH_PASSWORD $HERMES_ENV_FILE | cut -d= -f2-"
-  for name in $(others); do
-    echo "  $name  $url:$(port_of "$name")  grep AUTH_PASSWORD services/hermes/$name.env | cut -d= -f2-"
+  for id in $(others); do
+    echo "  $id  $url:$(port_of "$id")  grep AUTH_PASSWORD services/hermes/$id.env | cut -d= -f2-"
   done
 }
 
 create_hermes() {
-  local name=$1 file=services/hermes/$1.env port=$HERMES_PORT
-  [[ $name =~ ^[a-z][a-z0-9-]{0,29}$ && $name != *- ]] ||
-    die "Usage: $0 hermes create NAME, with lowercase letters, digits and dashes"
-  [[ ! -e $file ]] || die "There is already a $name."
+  local id file port=$HERMES_PORT
   fill_env
+  while id=$(random_id) file=services/hermes/$id.env; [[ -e $file ]]; do :; done
   # The next port that no other Hermes has, and that nothing uses on this machine.
   while ((++port)); do
     grep -qsx "HERMES_PORT=$port" services/hermes/*.env || ss -Hltn "sport = :$port" | grep -q . || break
   done
   {
-    echo "# The Hermes called $name."
     echo "HERMES_PORT=$port"
     grep '^REALTIME_KEY=' "$HERMES_ENV_FILE"  # they share the live calls
   } >"$file"
   chmod 600 "$file"
   generate_hermes_keys "$file"
   up
-  echo "Next, for your other devices: $0 tailscale"
+  echo "Created $id. Next, for your other devices: $0 tailscale"
+}
+
+# Six characters that say nothing about who uses it. A letter first, as in every name of Kubernetes.
+random_id() {
+  local letters=abcdefghijklmnopqrstuvwxyz id
+  id=${letters:RANDOM%26:1}
+  letters+=0123456789
+  while ((${#id} < 6)); do id+=${letters:RANDOM%36:1}; done
+  echo "$id"
 }
 
 delete_hermes() {
-  local name=$1 file=services/hermes/$1.env port folder answer
-  [[ -n $name && -f $file ]] || die "Usage: $0 hermes delete NAME. There is: $(others | xargs)"
-  read -rp "This deletes $name with its bots, chats and memory. Type its name to go on: " answer
-  [[ $answer == "$name" ]] || die "Nothing deleted."
-  port=$(port_of "$name")
-  folder=$(manifests_of "$name")
+  local id=$1 file=services/hermes/$1.env port folder answer
+  [[ -n $id && -f $file ]] || die "Usage: $0 hermes delete ID. There is: $(others | xargs)"
+  read -rp "This deletes $id with its bots, chats and memory. Type its ID to go on: " answer
+  [[ $answer == "$id" ]] || die "Nothing deleted."
+  port=$(port_of "$id")
+  folder=$(manifests_of "$id")
   render "$folder" | kubectl delete --ignore-not-found -f -
+  # And its settings and keys from before each update.
+  kubectl -n "$NS" get configmaps,secrets -o name | grep -E -- "-$id-[a-z0-9]{10}$" | xargs -r kubectl -n "$NS" delete || true
   rm -r "$folder" "$file"
-  echo "Deleted $name. If it was on your tailnet: sudo tailscale serve --https=$port off"
+  echo "Deleted $id. If it was on your tailnet: sudo tailscale serve --https=$port off"
 }
 
 login() {
@@ -291,9 +299,9 @@ login() {
 }
 
 tailscale_serve() {
-  local name
+  local id
   serve hermes "$HERMES_PORT" 9120
-  for name in $(others); do serve "hermes-$name" "$(port_of "$name")" "$(port_of "$name")"; done
+  for id in $(others); do serve "hermes-$id" "$(port_of "$id")" "$(port_of "$id")"; done
   tailscale serve status
 }
 
@@ -323,7 +331,7 @@ status() {
 logs() {
   case "${1:-}" in
     hermes | hermes-* | llama | openai-endpoint | speech-to-speech | parakeet | images) kubectl -n "$NS" logs -f "deployment/$1" ;;
-    *) die "Usage: $0 logs hermes|hermes-NAME|llama|openai-endpoint|speech-to-speech|parakeet|images" ;;
+    *) die "Usage: $0 logs hermes|hermes-ID|llama|openai-endpoint|speech-to-speech|parakeet|images" ;;
   esac
 }
 

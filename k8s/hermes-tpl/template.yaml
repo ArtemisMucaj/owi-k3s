@@ -1,24 +1,24 @@
 # Another Hermes, with its own data, bots, address and password. It uses the same services, and the same Mac.
-# `owi up` fills in @NAME@ and @PORT@ for each one that `owi hermes create` made, in a folder here that git ignores.
+# `owi up` fills in @ID@ and @PORT@ for each one that `owi hermes create` made, in a folder here that git ignores.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-nameSuffix: -@NAME@
+nameSuffix: -@ID@
 resources:
   - ../../hermes/app
 components: [../../hermes-macos-desktop/app]  # only with a Mac
 patches:
   - target: {kind: Deployment, name: hermes}
     patch: |-
-      - {op: replace, path: /metadata/labels/app, value: hermes-@NAME@}
-      - {op: replace, path: /spec/selector/matchLabels/app, value: hermes-@NAME@}
-      - {op: replace, path: /spec/template/metadata/labels/app, value: hermes-@NAME@}
+      - {op: replace, path: /metadata/labels/app, value: hermes-@ID@}
+      - {op: replace, path: /spec/selector/matchLabels/app, value: hermes-@ID@}
+      - {op: replace, path: /spec/template/metadata/labels/app, value: hermes-@ID@}
       - {op: test, path: /spec/template/spec/containers/0/ports/1/name, value: webapp}
       - {op: replace, path: /spec/template/spec/containers/0/ports/1/hostPort, value: @PORT@}
 secretGenerator:
   - name: hermes
     namespace: owi
     envs:
-      - ../../../services/hermes/@NAME@.env
+      - ../../../services/hermes/@ID@.env
   - name: owi
     namespace: owi
     envs:
