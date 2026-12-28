@@ -54,11 +54,23 @@ For the people you live with, or to share some bots:
 ./owi hermes delete ID      # deletes it, with its bots, chats and memory
 ```
 
+- Each has its own port on this machine, or its own name: see [below](#a-name-for-each-one).
 - Each has its own bots, chats, memory, settings and password. Whoever signs in to one sees everything in it, so a shared one has no private chats.
 - They share the models, the voice, the pictures and your Claude plan, and [the Mac](mac/README.md) with its sign-ins.
 - To see the bots of several in one app, add the others in **Settings → Machines** of the desktop app.
 - Each uses about 0.5 GB of memory, and up to 1.5 GB with its desktop and browser.
 - You name them in your apps. The ID says nothing about who uses it, and stays on this machine: git ignores `services/hermes/ID.env`, which has the port and the keys of each one. Keep these files.
+
+#### A name for each one
+
+`https://ID.<tailnet>.ts.net` instead of a port, with [Tailscale Services](https://tailscale.com/docs/features/tailscale-services). Optional, and only for the ones that you created. In the [admin console](https://login.tailscale.com/admin):
+
+1. **Access controls**: add `"tagOwners": {"tag:server": ["autogroup:admin"]}`. If your rules are not the default ones, let your devices reach `tag:server` and `svc:ID` too.
+2. **Machines**: give this machine the tag `tag:server`. It no longer belongs to your account then, so Taildrop stops working on it. To undo it, sign in again with your account.
+3. **Services**: define one with the ID as its name, and the port `tcp:443`.
+4. Run `./owi tailscale`, approve this machine in **Services**, and run it again. Until then, the port stays its address.
+
+The first Hermes keeps its port. These names appear in the public logs of certificates, but only your tailnet can open them.
 
 ### A Mac for Hermes
 

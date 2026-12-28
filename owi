@@ -240,12 +240,11 @@ hermes() {
 }
 
 list_hermes() {
-  local url id
-  url=$(tailscale_url)
+  local id
   echo "Sign in as admin. The passwords:"
-  echo "  hermes  $url:$HERMES_PORT  grep AUTH_PASSWORD $HERMES_ENV_FILE | cut -d= -f2-"
+  echo "  hermes  $(tailscale_says url):$HERMES_PORT  grep AUTH_PASSWORD $HERMES_ENV_FILE | cut -d= -f2-"
   for id in $(others); do
-    echo "  $id  $url:$(port_of "$id")  grep AUTH_PASSWORD services/hermes/$id.env | cut -d= -f2-"
+    echo "  $id  $(address_of "$id")  grep AUTH_PASSWORD services/hermes/$id.env | cut -d= -f2-"
   done
 }
 
@@ -288,6 +287,7 @@ delete_hermes() {
   kubectl -n "$NS" get configmaps,secrets -o name | grep -E -- "-$id-[a-z0-9]{10}$" | xargs -r kubectl -n "$NS" delete || true
   rm -r "$folder" "$file"
   echo "Deleted $id. If it was on your tailnet: sudo tailscale serve --https=$port off"
+  echo "And if it had its own name there: sudo tailscale serve clear svc:$id"
 }
 
 login() {
@@ -301,19 +301,59 @@ login() {
 tailscale_serve() {
   local id
   serve hermes "$HERMES_PORT" 9120
-  for id in $(others); do serve "hermes-$id" "$(port_of "$id")" "$(port_of "$id")"; done
-  tailscale serve status
+  for id in $(others); do
+    serve "hermes-$id" "$(port_of "$id")" "$(port_of "$id")"
+  done
+  if [[ $(tailscale_says tagged) == yes ]]; then
+    for id in $(others); do serve_name "$id" || echo "Could not give $id its own name. Its port still works."; done
+  fi
+  list_hermes
 }
 
-tailscale_url() {
-  tailscale status --json | python3 -c 'import json, sys; print("https://" + json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))'
+# tailscale_says url|tagged|suffix|services: about this machine. services are those that an admin approved for it.
+tailscale_says() {
+  tailscale status --json | python3 -c '
+import json, sys
+status = json.load(sys.stdin)
+me = status["Self"]
+approved = (me.get("CapMap") or {}).get("service-host") or []
+print({
+    "url": "https://" + me["DNSName"].rstrip("."),
+    "tagged": "yes" if me.get("Tags") else "no",
+    "suffix": status["MagicDNSSuffix"],
+    "services": "\n".join(name for services in approved for name in services),
+}[sys.argv[1]])' "$1"
+}
+
+# address_of ID: its own name once Tailscale serves it, or else the port on this machine.
+address_of() {
+  if tailscale_says services | grep -qx "svc:$1"; then
+    echo "https://$1.$(tailscale_says suffix)"
+  else
+    echo "$(tailscale_says url):$(port_of "$1")"
+  fi
+}
+
+# serve_name ID: as a Tailscale Service, which only a machine with a tag can host.
+serve_name() {
+  local port
+  port=$(port_of "$1")
+  sudo tailscale serve "--service=svc:$1" --https=443 "http://127.0.0.1:$port" || return
+  sudo tailscale serve "--service=svc:$1" --https=443 --set-path=/realtime http://127.0.0.1:9121 || return
+  if [[ $(address_of "$1") == *":$port" ]]; then
+    echo "$1 keeps its port until you approve svc:$1 at https://login.tailscale.com/admin/services. Then run this again."
+  fi
 }
 
 # serve DEPLOYMENT PORT LOCAL_PORT
 serve() {
   sudo tailscale serve --bg "--https=$2" "http://127.0.0.1:$3"
   sudo tailscale serve --bg "--https=$2" --set-path=/realtime http://127.0.0.1:9121  # the live calls of Hermes
-  hermes_address "$1" "$(tailscale_url):$2"
+  if [[ $1 == hermes ]]; then
+    hermes_address "$1" "$(tailscale_says url):$2"
+  else
+    hermes_address "$1" "$(address_of "${1#hermes-}")"
+  fi
 }
 
 # Without its public address, Hermes refuses changes that come from there, and has no live calls.
