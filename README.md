@@ -48,10 +48,10 @@ Good to know:
 For the people you live with, or to share some bots:
 
 ```sh
-./owi hermes create anna    # any name, and as many as you want
+./owi hermes create NAME    # any name, and as many as you want
 ./owi tailscale             # serves each one on its own port
 ./owi hermes                # their addresses, and how to get their passwords
-./owi hermes remove anna    # deletes it, with its bots, chats and memory
+./owi hermes delete NAME    # deletes it, with its bots, chats and memory
 ```
 
 - Each has its own bots, chats, memory, settings and password. Whoever signs in to one sees everything in it, so a shared one has no private chats.

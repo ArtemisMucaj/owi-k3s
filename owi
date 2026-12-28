@@ -27,7 +27,7 @@ Usage: $0 <command>
   up                 apply everything (fills generated keys in $ENV_FILE)
   hermes             every Hermes, with its address and how to get its password
   hermes create NAME another Hermes, with its own data, bots and password
-  hermes remove NAME delete it, with everything in it
+  hermes delete NAME delete it, with everything in it
   login              sign in to Mistral Vibe, for the models of openai-endpoint
   tailscale          serve every Hermes on your tailnet, the first one at https://<machine>:8444
   mac <command>      a Mac for Hermes, in a virtual machine: run '$0 mac' to see its commands
@@ -234,8 +234,8 @@ hermes() {
   case "${1:-}" in
     "") list_hermes ;;
     create) create_hermes "${2:-}" ;;
-    remove) remove_hermes "${2:-}" ;;
-    *) die "Usage: $0 hermes [create NAME | remove NAME]" ;;
+    delete) delete_hermes "${2:-}" ;;
+    *) die "Usage: $0 hermes [create NAME | delete NAME]" ;;
   esac
 }
 
@@ -270,9 +270,9 @@ create_hermes() {
   echo "Next, for your other devices: $0 tailscale"
 }
 
-remove_hermes() {
+delete_hermes() {
   local name=$1 file=services/hermes/$1.env port folder answer
-  [[ -n $name && -f $file ]] || die "Usage: $0 hermes remove NAME. There is: $(others | xargs)"
+  [[ -n $name && -f $file ]] || die "Usage: $0 hermes delete NAME. There is: $(others | xargs)"
   read -rp "This deletes $name with its bots, chats and memory. Type its name to go on: " answer
   [[ $answer == "$name" ]] || die "Nothing deleted."
   port=$(port_of "$name")
