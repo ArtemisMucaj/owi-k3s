@@ -11,7 +11,7 @@ resources:
   - speech-to-speech.yaml
   - images.yaml
   - app
-  - hermes-network.yaml
+  - network.yaml
 
 # k8s/ only has manifests. The files below are outside of it, so `kubectl apply -k` refuses them: use `owi up`.
 configMapGenerator:

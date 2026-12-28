@@ -9,7 +9,7 @@ show() { [[ -e $folder/rfb-chosen ]] || ln -sfn "rfb-$1.sock" "$view"; }
 screen=$(</mac-connection/screen)  # seen from the Mac
 # Tells the bots of every Hermes that someone has control of the Mac in this view: user-has-control looks for this file.
 # It must stay fresh, so that a view that crashed does not stop them forever.
-control=/mac-turns/user-$HOSTNAME${folder//\//-}
+control=/mac-lock/user-$HOSTNAME${folder//\//-}
 share_control() {
   if [[ $view -ef $folder/rfb-mac.sock && $(cat "$folder/lease.json" 2>/dev/null) == *'"holder": "human"'* ]]; then
     touch "$control"

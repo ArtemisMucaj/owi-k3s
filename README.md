@@ -17,7 +17,7 @@ Run `./owi` to see the other commands.
 
 | Folder | What is in it |
 |---|---|
-| `k8s/` | The Kubernetes manifests, and nothing else: `hermes/` is Hermes with all its services, `hermes-another/` makes [more of them](#more-than-one-hermes), `hermes-macos-desktop/` connects them to [their Mac](mac/README.md), `traefik/` is a setting that `./owi install` gives to k3s |
+| `k8s/` | The Kubernetes manifests, and nothing else: `hermes/` is Hermes with all its services, `hermes-tpl/` makes [more of them](#more-than-one-hermes), `hermes-macos-desktop/` connects them to [their Mac](mac/README.md), `traefik/` is a setting that `./owi install` gives to k3s |
 | `services/` | One folder for each service: its code, its Dockerfile and its settings |
 | `plugins/` | The plugins of Hermes |
 | `mac/` | The Mac for Hermes, optional |
@@ -48,7 +48,7 @@ Good to know:
 For the people you live with, or to share some bots:
 
 ```sh
-./owi hermes add anna       # any name, and as many as you want
+./owi hermes create anna    # any name, and as many as you want
 ./owi tailscale             # serves each one on its own port
 ./owi hermes                # their addresses, and how to get their passwords
 ./owi hermes remove anna    # deletes it, with its bots, chats and memory

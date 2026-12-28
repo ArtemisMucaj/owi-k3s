@@ -1,5 +1,5 @@
 # Another Hermes, with its own data, bots, address and password. It uses the same services, and the same Mac.
-# `owi up` fills in @NAME@ and @PORT@ for each one that `owi hermes add` made, in a folder here that git ignores.
+# `owi up` fills in @NAME@ and @PORT@ for each one that `owi hermes create` made, in a folder here that git ignores.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 nameSuffix: -@NAME@

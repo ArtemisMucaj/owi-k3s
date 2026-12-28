@@ -28,12 +28,12 @@ spec:
           volumeMounts:
             - {name: mac, mountPath: /mac, readOnly: true}
             - {name: mac-connection, mountPath: /mac-connection, readOnly: true}
-            - {name: mac-turns, mountPath: /mac-turns}
+            - {name: mac-lock, mountPath: /mac-lock}
       volumes:
         - name: mac
           configMap: {name: hermes-mac, defaultMode: 0555}
         # ssh accepts a key that others can read, as long as it is not theirs.
         - name: mac-connection
           secret: {secretName: hermes-mac-connection, defaultMode: 0444}
-        - name: mac-turns  # ../turns.yaml
-          persistentVolumeClaim: {claimName: mac-turns}
+        - name: mac-lock  # ../lock.yaml
+          persistentVolumeClaim: {claimName: mac-lock}

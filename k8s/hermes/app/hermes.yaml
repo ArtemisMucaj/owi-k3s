@@ -1,6 +1,6 @@
 # Hermes Agent (github.com/NousResearch/hermes-agent).
 #   - Its web app: http://127.0.0.1:9120 on this machine, or `owi tailscale`
-# `owi hermes add` makes more of them from this file: see ../../hermes-another/.
+# `owi hermes create` makes more of them from this file: see ../../hermes-tpl/.
 # Its commands run in this pod, which is what keeps them away from the rest of the machine.
 apiVersion: v1
 kind: PersistentVolumeClaim
