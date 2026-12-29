@@ -1,4 +1,4 @@
-# Gives every bot the plugins and the skill, before Hermes starts (k8s/hermes-macos-desktop/hermes.yaml).
+# Gives every bot the plugins and the skill, before Hermes starts (k8s/hermes-macos-desktop/app/hermes.yaml).
 # A part is a folder /mac-NAME, which may have:
 #   plugin.yaml, __init__.py   a plugin for every bot, called owi-macos-NAME
 #   setup                      runs for each bot, with its folder

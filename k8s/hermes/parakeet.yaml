@@ -100,7 +100,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app: hermes
+              role: hermes
         - podSelector:
             matchLabels:
               app: speech-to-speech

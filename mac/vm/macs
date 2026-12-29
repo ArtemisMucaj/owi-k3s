@@ -461,7 +461,7 @@ def find(name):
 def create(name):
     check_machine()
     if not re.fullmatch(r"[a-z][a-z0-9-]{0,20}", name) or name in ("base", "quickemu"):
-        die("A name has small letters, digits and dashes, like: anna")
+        die("A name has small letters, digits and dashes, like: my-mac")
     if (MACS / name).exists():
         die(f"{name} exists.")
     if not BASE.exists():

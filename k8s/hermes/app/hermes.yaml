@@ -1,5 +1,6 @@
 # Hermes Agent (github.com/NousResearch/hermes-agent).
 #   - Its web app: http://127.0.0.1:9120 on this machine, or `owi tailscale`
+# `owi hermes create` makes more of them from this file: see ../../hermes-tpl/.
 # Its commands run in this pod, which is what keeps them away from the rest of the machine.
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -20,6 +21,7 @@ metadata:
   namespace: owi
   labels:
     app: hermes
+    role: hermes
 spec:
   replicas: 1
   strategy:
@@ -31,6 +33,7 @@ spec:
     metadata:
       labels:
         app: hermes
+        role: hermes  # every Hermes has it, for the network policies
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -117,44 +120,3 @@ spec:
         # For its browser; counts towards the memory limit.
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 512Mi}
----
-# It reaches the models, the voice, pictures and the internet, but not the rest of the cluster or the LAN.
-# Nothing in the cluster may connect to it.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: hermes
-  namespace: owi
-spec:
-  podSelector:
-    matchLabels:
-      app: hermes
-  policyTypes: [Ingress, Egress]
-  ingress: []
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: kube-system}
-          podSelector:
-            matchLabels: {k8s-app: kube-dns}
-      ports:
-        - {protocol: UDP, port: 53}
-        - {protocol: TCP, port: 53}
-    - to:
-        - podSelector:
-            matchLabels: {app: openai-endpoint}
-      ports:
-        - port: 8787
-    - to:
-        - podSelector:
-            matchLabels: {app: llama}
-        - podSelector:
-            matchLabels: {app: images}
-        - podSelector:
-            matchLabels: {app: parakeet}
-      ports:
-        - port: 8080
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

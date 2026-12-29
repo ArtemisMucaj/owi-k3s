@@ -1,11 +1,12 @@
 #!/bin/bash
 # turn SESSION: waits until SESSION may use the screen of the Mac. turn SESSION give: lets the next one use it.
 # The plugin runs this. It fails if the Mac does not answer, with 75 if the user or another bot has the screen.
+# The files are in /mac-lock, which every Hermes shares.
 . /mac/common
 
 # The Mac has one keyboard and one front window, so one bot uses its screen at a time. A bot that did nothing for
 # two minutes lost its turn. The others wait for theirs, for up to a minute and a half.
-turn=/tmp/mac-turn
+turn=/mac-lock/desktop
 take_turn() {
   local session=$1 holder end=$((SECONDS + 90))
   wait_for_user
@@ -25,8 +26,8 @@ take_turn() {
 }
 give_turn() { [[ $(cat "$turn" 2>/dev/null) != "$1" ]] || rm -f "$turn"; }
 
-touch /tmp/mac-apps.used
+touch /mac-lock/apps.used
 if [[ ${2:-} == give ]]; then give_turn "$1"; exit; fi
 connect
 take_turn "$1"
-setsid flock -n /tmp/mac-apps.wait /mac-desktop/close-unused-apps >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
+setsid flock -n /mac-lock/apps.wait /mac-desktop/close-unused-apps >/dev/null 2>&1 </dev/null &  # stops at once if one runs already
