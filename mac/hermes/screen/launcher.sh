@@ -1,5 +1,5 @@
 #!/bin/bash
-# In place of bots/desktop/launcher.sh of Hermes (written for 1.1.1): starts its Linux desktop as usual, and gets the
+# In place of bots/desktop/launcher.sh of Hermes (written for 1.1.3): starts its Linux desktop as usual, and gets the
 # screen of the Mac too. The view of Hermes shows what rfb.sock points to: the Mac while it is on, or what /mac-screen/show chose.
 set -euo pipefail
 folder=$(dirname "$HERMES_BD_SOCKET")
@@ -18,6 +18,8 @@ share_control() {
   fi
 }
 (
+  # Hermes gives its screen a lock. This loop may outlive the screen, so it must not hold it.
+  if [[ -n ${HERMES_BD_LOCK_FD:-} ]]; then exec {HERMES_BD_LOCK_FD}>&-; fi
   umask 077
   while kill -0 $$ 2>/dev/null; do
     rm -f "$folder/rfb-mac.sock"

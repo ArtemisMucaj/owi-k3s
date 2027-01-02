@@ -1,7 +1,7 @@
 """The desktop of the Mac, for computer_use.
 
 Hermes drives a desktop with cua-driver. This uses the one of the Mac, through SSH, as Hermes does for its sandboxes.
-Written for Hermes 1.1.1: check it when you update Hermes.
+Written for Hermes 1.1.3: check it when you update Hermes.
 """
 import contextvars
 import functools
