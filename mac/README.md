@@ -46,7 +46,7 @@ It needs an Intel processor with AVX2, 5 GB of free memory and 60 GB of free dis
 
 **To replace one of the last three**, delete its folder here and in `k8s/hermes-macos-desktop/`, and its line in `k8s/hermes-macos-desktop/app/kustomization.yaml`, then `./owi up`. The others work without it, and Hermes forgets its plugin and its section of the skill. `hermes/install` says what a part can have.
 
-They are written for Hermes 1.1.1: check them when you update it.
+They are written for Hermes 1.1.3: check them when you update it.
 
 **cua-driver**, with which Hermes sees and clicks, must have the version that Hermes expects: not a newer one. When you update Hermes, take the version from its `pm/lock.json`, set `DRIVER_VERSION` and `DRIVER_SHA256` in `vm/macs`, and run `./owi mac update-driver NAME`. It takes seconds, and the sign-ins stay.
 

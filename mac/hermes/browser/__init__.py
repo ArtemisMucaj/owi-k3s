@@ -2,7 +2,7 @@
 
 browser_exec runs there, each session in its own tab. It runs in the Linux browser of Hermes if the Mac does not answer,
 or if the name of the session starts with linux-. browser_vault follows: it fills the page that browser_exec used last.
-Written for Hermes 1.1.1: check it when you update Hermes.
+Written for Hermes 1.1.3: check it when you update Hermes.
 """
 import contextvars
 import functools
@@ -48,13 +48,13 @@ def start_chrome():
     return done.returncode == 0, done.stderr.strip() if done.returncode == USER_HAS_CONTROL else None
 
 
-def name_on_mac(session, task):
+def name_on_mac(session, conversation):
     """Without a name, a session would share the first tab of Chrome with the other bots."""
     if session.startswith(MAC):
         return session
     if session and len(session) <= 60:
         return MAC + session
-    return MAC + hashlib.sha256(f"{os.environ.get('HERMES_HOME')} {task} {session}".encode()).hexdigest()[:12]
+    return MAC + hashlib.sha256(f"{os.environ.get('HERMES_HOME')} {conversation} {session}".encode()).hexdigest()[:12]
 
 
 def answered(task_id=None, **about):
@@ -75,13 +75,14 @@ def use_mac():
         env["BU_CDP_URL"] = CHROME
 
     @functools.wraps(execute)
-    def execute_with_mac(code, session="", timeout_s=browser._DEFAULT_TIMEOUT_S, task_id=None, local=False):
+    def execute_with_mac(code, session="", timeout_s=browser._DEFAULT_TIMEOUT_S, task_id=None, local=False,
+                         conversation=None):
         session = session or ""
         if not (code and code.strip()) or local:
-            return execute(code, session, timeout_s, task_id, local)
+            return execute(code, session, timeout_s, task_id, local, conversation)
         if session.startswith(LINUX):
-            return execute(NOTHING_TO_FINISH + code, session, timeout_s, task_id)
-        name = name_on_mac(session, task_id)
+            return execute(NOTHING_TO_FINISH + code, session, timeout_s, task_id, conversation=conversation)
+        name = name_on_mac(session, conversation or task_id)  # a task may last one answer, a conversation stays
         if (task_id, name) not in on_linux:
             ready, wait = start_chrome()
             if wait:
@@ -89,12 +90,13 @@ def use_mac():
             if ready:
                 token = on_mac.set(True)
                 try:
-                    return execute(FINISH + code, name, timeout_s, task_id)
+                    return execute(FINISH + code, name, timeout_s, task_id, conversation=conversation)
                 finally:
                     on_mac.reset(token)
         on_linux.add((task_id, name))
         note = 'print("The Mac is not available, so this uses your Linux browser. Tell the user.")\n'
-        return execute(NOTHING_TO_FINISH + note + code, session.removeprefix(MAC), timeout_s, task_id)
+        return execute(NOTHING_TO_FINISH + note + code, session.removeprefix(MAC), timeout_s, task_id,
+                       conversation=conversation)
 
     browser._route_backend, browser.browser_exec = route_with_mac, execute_with_mac
     browser._description_header = lambda: describe() + ABOUT
